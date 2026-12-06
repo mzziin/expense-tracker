@@ -4,10 +4,10 @@ Build a personal, offline-first Flutter app for a student whose allowance arrive
 
 ## Product scope
 
-- Let the user choose the start date, end date and INR amount for each budget period. Support adjustments when another allowance arrives. Keep prior periods available.
-- Start with Rent, Food, Miscellaneous and Savings. Support custom spending categories, partial allocation and spending over a category or period limit. Savings is a goal with recorded contributions.
-- Show period remaining, category progress and today's remaining daily allowance. Use the accounting rules and worked example in [the architecture spec](docs/architecture.md).
-- Accept entries for any local date and time. Support notes, payment mode, editing, deletion with Undo, category filtering, and lookup by date with daily totals.
+- Start each INR budget on the local date it is added. Day 1 is the start date and day 30 is 29 calendar days later. A top-up increases the active budget and keeps its end date. Starting fresh creates a separate 30-day budget.
+- Support Rent, Food, Miscellaneous, Savings and custom spending categories. Allow unallocated funds and overspending. The Savings target tracks a goal. Only a manually logged contribution debits spendable funds.
+- Show the overall remaining balance alongside a separately labeled daily allowance for Food and Miscellaneous. Pace their combined allocations across the remaining days. Charge each purchase to its entry date and immediately recompute subsequent days. Rent, other fixed expenses and manual Savings contributions reduce the overall balance while preserving the Food/Miscellaneous allowance. Use integer paise throughout (₹1 = 100 paise). See the [formulas and worked example](docs/architecture.md#food-and-miscellaneous-daily-allowance).
+- Allow logging and editing for past and present local dates and times. Disable future selections and enforce the same limit in domain validation on save. Support notes, payment mode, editing, deletion with Undo, category filtering and daily totals.
 - Run locally on Android, Linux and Chrome. The core flows must work offline, including reopening the web app after its first successful online load.
 
 ## Interaction and visual standards
@@ -40,6 +40,6 @@ flutter build apk --debug
 flutter build linux
 ```
 
-Use `flutter run -d chrome`, `flutter run -d linux` and `flutter run -d <android-device-id>` for interaction checks. On each target, create a short period, log an expense, change its date, delete and undo it, then reopen and check the balances. In Chrome, additionally load the release web build from localhost, disconnect the network, reload, add an entry and reload again. Verify both the app shell and saved data are available.
+Use `flutter run -d chrome`, `flutter run -d linux` and `flutter run -d <android-device-id>` for interaction checks. On each target, start a budget, top it up, record a Food purchase and a Savings contribution, then check both balances. Backdate an entry, delete and undo it, then reopen and check the ledger. In Chrome, additionally load the release web build from localhost, disconnect the network, reload, add an entry and reload again. Verify both the app shell and saved data are available.
 
-Cover the worked allowance example, paise rounding, date boundaries, midnight/resume, savings contributions and moving entries between periods. Check the quick-add timing with a preselected category and a common three-digit purchase. Check large text, reduced motion and keyboard entry on a narrow and a wide layout. Report which targets were actually exercised.
+Cover the worked example, last-day rounding, a negative Food/Miscellaneous balance, and a 30-day window crossing a month or year boundary. Check early restart, top-up, midnight/resume, future timestamp rejection on create and edit, and backdating into a prior period. Verify that changing the Savings target has no cash effect and that a Rent payment or Savings contribution preserves daily pacing. Check quick-add timing with a preselected category and a three-digit purchase. Check large text, reduced motion and keyboard entry on a narrow and a wide layout. Report which targets were exercised.
