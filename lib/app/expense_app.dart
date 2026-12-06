@@ -34,13 +34,40 @@ class ExpenseApp extends StatelessWidget {
           fontFamily: 'Inter',
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xff91e2b8),
+            seedColor: const Color(0xffffa074),
             brightness: Brightness.dark,
-            surface: const Color(0xff202521),
+            surface: const Color(0xff252425),
           ),
-          scaffoldBackgroundColor: const Color(0xff151916),
-          inputDecorationTheme: const InputDecorationTheme(
-            border: OutlineInputBorder(),
+          scaffoldBackgroundColor: const Color(0xff171617),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Color(0xff171617),
+            elevation: 0,
+            scrolledUnderElevation: 0,
+          ),
+          bottomSheetTheme: const BottomSheetThemeData(
+            backgroundColor: Color(0xff222124),
+            showDragHandle: true,
+          ),
+          floatingActionButtonTheme: const FloatingActionButtonThemeData(
+            backgroundColor: Color(0xffffb58c),
+            foregroundColor: Color(0xff301b14),
+            shape: StadiumBorder(),
+            elevation: 0,
+          ),
+          chipTheme: const ChipThemeData(
+            shape: StadiumBorder(),
+            showCheckmark: false,
+          ),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(minimumSize: const Size(44, 48)),
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xff2c2a2c),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(18),
+              borderSide: BorderSide.none,
+            ),
           ),
         ),
       ),

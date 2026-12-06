@@ -14,8 +14,8 @@ Use [the accounting formulas and acceptance example](docs/architecture.md#rollin
 
 ## Interaction and visual standards
 
-- Use opaque layered charcoal surfaces, 20–24 px card radii and subtle tonal edges. Give “Today’s Remaining Budget” the largest type. Show the period’s spendable balance and days left beside it. Use tabular figures and Indian digit grouping for money.
-- Use emerald for positive remaining balances and Savings, amber as the daily budget runs low and muted coral for overspending. Pair progress bars with amounts or text such as “₹150 over”. Keep an exact zero distinguishable from a deficit.
+- Use opaque charcoal surfaces, a copper-gradient balance card with fine engraved arcs, a slate-blue entry amount panel, 20–24 px card radii and subtle tonal edges. Give “Today’s Remaining Budget” the largest type. Show the period’s spendable balance and days left beside it. Use tabular figures and Indian digit grouping for money.
+- Use emerald for positive progress and Savings, amber as the daily budget runs low and muted coral for overspending. Pair progress bars with amounts or text such as “₹150 over”. Keep an exact zero distinguishable from a deficit.
 - Place a Bento summary over two columns of category cards. Allow one column when large text or a narrow window needs it. Below the cards, use a horizontal date-pill strip, compact date-picker dialog and daily list. Keep selection and scroll position through a save.
 - Keep Add expense within thumb reach. Open an amount-first bottom sheet with a custom numpad, category chips and a visible Save action. Keep the note optional and expose the date and time in Details. Support hardware digits, Backspace, Enter, keyboard focus and screen-reader labels on desktop and mobile.
 - Target under three seconds from tapping Add to saving a familiar amount with the category already selected. A tap should give immediate feedback. Keep animation short and interruptible, respect reduced motion, and retain the draft on a failed write. Close the sheet on a successful local commit.

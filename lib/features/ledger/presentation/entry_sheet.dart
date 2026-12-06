@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import 'ledger_providers.dart';
 import '../domain/ledger.dart';
 import 'screens.dart';
+import 'balance_card.dart';
 
 class EntrySheet extends ConsumerStatefulWidget {
   const EntrySheet({
@@ -241,13 +242,18 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                         Text(DateFormat.MMMd().format(timestamp)),
                     ],
                   ),
-                  Text(
-                    amount.isEmpty ? '₹0' : '₹$amount',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  const SizedBox(height: 14),
+                  BalanceCard(
+                    cool: true,
+                    child: Text(
+                      amount.isEmpty ? '₹0' : '₹$amount',
+                      textAlign: TextAlign.left,
+                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
+                  const SizedBox(height: 12),
                   if (kind != EntryKind.topUp) ...[
                     Wrap(
                       spacing: 6,
@@ -338,6 +344,14 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                             child: Padding(
                               padding: const EdgeInsets.all(3),
                               child: FilledButton.tonal(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: const Color(0xff333236),
+                                  foregroundColor: const Color(0xfff4ebe4),
+                                  minimumSize: const Size(48, 48),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(17),
+                                  ),
+                                ),
                                 onPressed: saving
                                     ? null
                                     : () {
