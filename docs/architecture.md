@@ -1,92 +1,83 @@
 # Expense Tracker architecture
 
-## Budget periods and entries
+## Allowance period
 
-The local date a budget is added is its immutable `startDate`. Its inclusive end is `startDate + 29 calendar days`. A budget added on 10 June covers 10 June through 9 July. Use calendar arithmetic across month, year and daylight-saving boundaries.
+Start a budget on the local date the allowance arrives. The window runs from `startDate` through `startDate + 29 calendar days`, inclusive. For example, a budget started on 10 June runs through 9 July. Count civil dates across month and year boundaries.
 
-- **Top up** adds a positive amount to the active period. Its dates and category allocations stay fixed. The increase is initially unallocated. Assigning some of it to Food or Miscellaneous increases their daily pool.
-- **Start new budget** creates an independent 30-day period beginning today. If another window still covers today, the newly created budget becomes active. Keep the earlier budget, its dates, entries and balances available in history. Each entry belongs to at most one budget. There is no automatic transfer of unused funds.
-- **Entry dates** use the user's local calendar date and wall-clock time. Default a new entry to the most recently started period covering that date, using creation order for a same-day restart. An edit that stays within its assigned period keeps that assignment. A move outside it resolves the period for the new date. A purchase dated in a gap can still be saved and found by date, with “No budget for this date” displayed. Daily lookup includes all entries on the selected date, including purchases logged before a same-day restart.
-- **Future entries** are invalid for expenses and Savings alike. Limit the picker to today, and limit today's time selector to the current time. Independently check the proposed local timestamp against the current local clock when saving a create or edit. Accept equality, reject a later timestamp, and retain the draft for correction. Keep the recorded calendar date stable across time-zone changes.
+Setup asks for the allowance amount and optional named fixed costs such as Rent. Show the resulting spendable pool and day-one allowance before Save. Commit the period and its fixed deductions together. A ₹2,000 Rent allocation consumes ₹2,000 at setup. It appears in the period’s fixed-cost breakdown, and paying the bill from that money requires no further entry.
 
-## Balances in paise
+A top-up is a dated addition to the active pool and preserves the end date. Starting a new budget creates an independent 30-day window with its own allowance and fixed costs. On an early restart, the newest period covering today is active. Keep earlier balances and entry assignments in history. The new period starts with the newly entered allowance.
 
-Store and calculate all money in integer paise (₹1 = 100 paise). Parse decimal digits directly into paise. Allocations and targets are nonnegative and their sum may be less than or equal to the period budget. An expense may exceed either its allocation or the overall remaining balance.
+## Rolling daily budget
 
-| Display | Calculation and scope |
+Use one spendable pool. Food, Miscellaneous and custom purchase tags identify what the user bought. Each purchase consumes the same pool. Savings is a transfer the user records when it happens. There is no Savings deduction at setup.
+
+For a date `d` in the period, sum only records assigned to that period. Every monetary operand is an integer number of paise (₹1 = 100 paise). Parse decimal input directly into paise and divide toward zero. Preserve signed balances when spending exceeds a limit.
+
+| Quantity | Calculation |
 | --- | --- |
-| Unallocated | Period budget including top-ups less all planned amounts, including the Savings target. This shows how much of the plan still needs assigning. |
-| Overall remaining (spendable funds) | Period budget including top-ups less all ordinary expenses and all manual Savings contributions assigned to the period. Each entry debits this balance once. Setting or changing a target has zero cash effect. |
-| Spending category | Its allocation less its expenses in the period. Show the signed result, including spending against a zero allocation. |
-| Savings goal | Sum of manual Savings contributions against the target. Contributions can exceed the target. The full amount of every contribution reduces overall remaining. |
-| Daily spending total | All ordinary expenses on the selected date, including Rent and custom categories. Show contributions separately. A category filter adds a matching subtotal and keeps the full-day total visible. |
+| Initial pool | Allowance received minus all setup fixed deductions. |
+| Days left, including `d` | One plus the calendar-day difference between `d` and the inclusive end date. |
+| Pool used to set the allowance for `d` | Initial pool + top-ups **through** `d` − Savings transfers **through** `d` − everyday purchases **before** `d`. |
+| Allowance for `d` | Divide that pool by days left, using whole paise. |
+| Today’s Remaining Budget (when `d` is today) | Allowance for `d` minus all everyday purchases **on** `d`. |
+| Spendable balance at the end of `d`, or live so far today | Pool used to set the allowance for `d` minus purchases on `d`. |
+| Projected allowance for the next day | Divide the spendable balance by the number of days **after** `d`, assuming no further activity. Omit the projection on day 30. |
+| Saved this period | Sum of manual Savings transfers in the period. Total saved across periods is the sum of those transfers across the ledger. |
 
-### Food and Miscellaneous daily allowance
+A purchase reduces today’s remaining budget rupee for rupee. A Savings transfer reduces spendable funds by its full amount and spreads that reduction over the transfer day and the days still ahead. A top-up increases the same pool on its recorded date. A backdated correction changes the affected day and later balances. Recompute from the dated records after edits, deletion or Undo. Division remainders stay in the spendable pool. On day 30 the divisor is one.
 
-Use the **sum of the Food and Miscellaneous allocations** as the opening pool. Only purchases assigned to these two built-in categories consume it. Use stable category IDs for this rule. Rent, other standard or custom categories, the Savings target, contributions and unallocated funds are outside this calculation. A fixed expense or contribution can leave overall remaining below the Food/Miscellaneous pool. Display both values with explicit labels so the user can see the cash available and adjust the category plan if needed.
+### Acceptance example
 
-For a budgeted date `d`, use entries assigned to that period and calendar dates within its window. In the formulas, `÷` means integer division toward zero.
+The user receives ₹8,000 on 10 June and sets aside ₹2,000 for Rent at setup. All amounts below are the balances **after** the listed action.
 
-| Quantity | Formula in paise |
-| --- | --- |
-| Days left, including the selected day | `N = 1 + calendar days from d to the inclusive end` |
-| Pool at the start of the day | `P = Food allocation + Miscellaneous allocation − Food/Miscellaneous spending before d` |
-| Opening allowance | `A = P ÷ N` |
-| Remaining for that day | `A − Food/Miscellaneous spending on d` |
-| Pool after that day's purchases | `R = P − Food/Miscellaneous spending on d` |
-| Next day's projected opening allowance | `R ÷ (N − 1)` when `N > 1`, assuming no further spending that day. On day 30 the opening allowance is the entire remaining pool. |
-
-On each committed Food or Miscellaneous entry, reduce the entry day's remainder by the full amount and recalculate the following days from the reduced pool. Keep the entry day's opening allowance fixed for purchases on that day. This charges each purchase once. Fractional paise left by division remain available on later days. Keep deficits signed. Backdating, changing category, editing an amount, deleting and Undo all recompute from the ledger. Historical allowance views use that period's current allocations.
-
-**Worked example.** A budget of ₹12,000 starts on 10 June. Allocate ₹4,500 to Food, ₹1,500 to Miscellaneous, ₹3,000 to Rent and ₹2,000 to the Savings target. This leaves ₹1,000 unallocated. The period opens with ₹12,000 spendable and a ₹6,000 everyday pool across 30 days.
-
-| Action | Overall remaining | 10 June daily remaining | Projected 11 June opening |
+| Date and action | Spendable balance | Today’s Remaining Budget | Saved this period |
 | --- | ---: | ---: | ---: |
-| Set the budget and targets | ₹12,000 | ₹200 | ₹206.89 if nothing is spent on 10 June |
-| Log ₹80 Food on 10 June | ₹11,920 | ₹120 | ₹204.13 |
-| Log ₹600 Rent on 10 June | ₹11,320 | ₹120 | ₹204.13 |
-| Manually contribute ₹300 to Savings on 10 June | ₹11,020 | ₹120 | ₹204.13 |
+| 10 June · Start the budget | ₹6,000 | ₹200 | ₹0 |
+| 10 June · Food, ₹120, “Porotta & chicken curry” | ₹5,880 | ₹80 | ₹0 |
+| 10 June · Miscellaneous, ₹80, “Bus ticket” | ₹5,800 | ₹0 | ₹0 |
+| 11 June · Open the dashboard, 29 days left | ₹5,800 | ₹200 | ₹0 |
+| 11 June · Transfer ₹290 to Savings | ₹5,510 | ₹190 | ₹290 |
+| 11 June · Spend ₹50 under a custom tag | ₹5,460 | ₹140 | ₹290 |
 
-On 11 June, the opening is 592,000 paise divided by 29, or 20,413 paise. A ₹50 Miscellaneous entry that day leaves ₹154.13 for 11 June. Correcting the ₹80 Food receipt from 10 June to 11 June restores 10 June's ₹200, changes 11 June's opening to ₹206.89, and leaves ₹76.89 after both purchases. Overall remaining stays at ₹10,970 through the date correction.
+With no further entries on 11 June, the projected 12 June allowance is ₹5,460 divided by 28, or ₹195. The 11 June purchase total is ₹50. The ₹290 transfer appears separately. Deleting that transfer restores ₹290 to the pool and brings 11 June’s remaining budget to ₹150.
 
-Opening the dashboard selects today. Keep today's Food/Miscellaneous allowance tied to the active period while browsing history. Period and category cards follow the selected budget. The date section shows the selected day's spending and its applicable allowance with the period identified. With no active period, show an action to start one. Refresh today at local midnight and on resume.
+## Screens and entry flow
+
+- **Dashboard.** Lead with Today’s Remaining Budget, followed by the spendable balance, days left and saved amount. Category cards show recorded totals and filter the list. Fixed-cost details show what was set aside at setup. A selected date changes the daily list and its total. Keep the headline anchored to today and label any historical allowance with its date.
+- **Quick entry.** Open an amount-first sheet with a custom numpad, Food, Miscellaneous and custom category chips, an optional note and a visible Save action. Default to the selected expense tag, then the last-used expense tag, then Food. Selecting Savings changes the action to “Transfer to Savings”. Keep the date visible when backdating. Preserve the draft on a failed write.
+- **Lookup and correction.** Use a horizontal date strip and compact date picker. A date’s spending total sums everyday purchases, including custom tags. Display transfers and setup deductions separately. Filtering shows a category subtotal alongside the day total. Edit or delete a logged entry and offer Undo after deletion.
+- **Dates.** Default to the selected day and current local time. Disable future dates and future times today. Recheck the local timestamp against the current clock on create and edit. Store the entered civil date so travel preserves the original spending day. Refresh today at midnight and on resume.
 
 ## Application structure
 
-Use feature-first Clean Architecture. Budgets, categories and entries share one ledger and its accounting rules. A single feature keeps a change such as moving an expense between dates reviewable in one place. Layer-first would start with fewer directories at the cost of spreading each ledger workflow across the project.
+Organize the ledger as one feature with domain, data and presentation layers. Keeping a purchase, its budget effect and its presentation in one feature makes a change to the entry flow easy to trace.
 
 ```text
 lib/
-  main.dart                    App entry point
-  app/                         Dependency wiring, go_router routes, theme
+  main.dart                      App entry point
+  app/                           Dependency wiring, go_router routes, theme
   features/ledger/
-    domain/                    Entities, repository contract, rules and use cases
-    data/                      Drift schema, database opening, queries and mapping
-    presentation/              Dashboard, budget editor, entry sheet and Riverpod state
+    domain/                      Period, entries, repository interface, budget arithmetic
+    data/                        Drift tables, queries, mapping, platform database opening
+    presentation/                Dashboard, setup, quick entry and Riverpod state
 test/
-  features/ledger/             Domain examples, repository and widget tests
+  features/ledger/               Domain, repository and interaction checks
 ```
 
-- **Domain** uses Dart values and a ledger repository interface. Keep the daily calculation a deterministic function of a period, date and entry totals. Put coordinated changes such as validating and saving a period with its allocations in focused use cases. Simple reads can use repository methods directly.
-- **Data** implements the interface. Persist and query the ledger with Drift, then map results to domain values. Save a period and its allocations atomically. Apply top-ups as atomic increments. Persist the resolved period assignment with each entry. Use foreign keys and a unique period/category allocation pair.
-- **Presentation** uses Flutter and Riverpod for the selected date, category filter, entry draft and live query subscriptions. Consume domain types. Start with dashboard and period editor routes in go_router. Open entry and date selection as overlays so returning preserves dashboard context.
-- **App** supplies the database-backed repository to Riverpod. Data and presentation depend inward on domain. Keep Drift rows, SQL, Riverpod providers and widgets out of domain. Introduce additional features or abstractions when a second concrete workflow needs them.
+Domain is pure Dart. Use a function for allowance calculations, pass the date and clock explicitly to date-sensitive rules, and use a focused operation to start a period with its fixed costs. Data implements the domain repository. Presentation consumes domain values through Riverpod. App wires the repository and router. Start with dashboard and setup routes, keeping entry and date selection as overlays. Simple reads can use the repository directly.
 
-## Persistent data model
+## Local data model
 
-| Table | Fields | Invariants |
+| Table | Stored facts | Rules |
 | --- | --- | --- |
-| Budget periods | Creation-ordered ID, local start date, total paise including top-ups | Derive the inclusive end from the start. The active period is the newest one covering today. |
-| Categories | ID, display name, kind (expense or savings) | Seed Rent, Food, Miscellaneous and Savings once. Use stable IDs for each built-in category. Custom categories have expense kind. |
-| Allocations | Period ID, category ID, planned paise | One row per pair. A missing row means zero. |
-| Entries | ID, nullable period ID, category ID, amount paise, local date, local time, optional note and payment mode | Positive amount with at most two input decimal places. Validate the timestamp on create and edit. |
+| Budget periods | Creation-ordered ID, local start date, original allowance in paise | Positive allowance. Derive the end date. A top-up is a separate dated record. |
+| Fixed deductions | ID, period ID, bill label, amount in paise | Optional setup rows. Each amount is positive and their sum can use up to the full opening allowance. |
+| Expense tags | ID, label | Seed Food and Miscellaneous. Custom tags share their purchase behavior. |
+| Ledger entries | ID, period ID, local date, local time, kind, amount in paise, optional expense tag and note | Kinds are purchase, Savings transfer and top-up. A purchase requires a tag. A transfer or top-up is identified by its kind. Amounts are positive. |
 
-Store dates as sortable ISO calendar dates and times as local time of day. Index entries by date and by period/category/date. Update the timestamp and any changed period assignment in one write. Persist facts and derive totals through queries and domain arithmetic. On edit or delete, affected views update from the committed data. Undo restores the deleted entry with its original values and ID. Use a stable entry ID for save retries and guard repeated taps while saving.
+Use a nullable period reference for purchases or transfers entered on a past date outside any budget. They appear in lookup. A top-up requires an active period. Resolve a new budgeted entry to the newest period covering its date. Preserve its assignment on edit while the date remains in that period. If the date moves outside, resolve the new assignment in the same write. Same-day restarts preserve the ownership of earlier entries.
 
-Use native Drift/SQLite on Android and Linux. On Chrome, ship version-matched SQLite WASM and Drift worker assets with the app. Bundle and cache the Flutter shell, renderer, fonts and database assets needed to reopen offline. Check the actual database opening mode before reporting a successful durable save. Check in the application dependency lockfile and maintain schema migrations as tables evolve. [Drift platform support](https://drift.simonbinder.eu/platforms/) · [Drift web setup](https://drift.simonbinder.eu/platforms/web/)
+Use a transaction and stable operation ID for setup so retrying Save cannot duplicate the period or its fixed costs. Use stable entry IDs for quick-add retries and restore the same entry on Undo. Index by local date and by period/date. Derive balances from committed facts, then update the affected Riverpod views without resetting the date, scroll position or keypad.
 
-## Entry and feedback flow
-
-Add expense opens with the selected date and current local time. Use the active category filter first, then the most recently used category, then Food on first use. Show the chosen category and date before Save, especially when backdating. Selecting Savings changes the action label to “Add contribution”. Details accepts a past or present timestamp, note and payment mode. Apply the same picker limits when editing an existing entry.
-
-Save once the amount is valid. Keep the sheet interactive while typing, disable duplicate submissions during the local write and retain input on failure. Watch the committed ledger for summary, category and daily updates. Use short value and progress transitions without rebuilding the keypad or resetting selection. Use amber at 80% of a spending allocation, an explicit limit-reached label at 100%, and muted coral beyond it. Savings uses emerald progress toward its goal. See [the project standards](../AGENTS.md) for interaction and verification criteria.
+Use Drift with native SQLite on Android and Linux. For Chrome, ship the matching SQLite WASM and Drift worker assets. Cache the app shell, renderer, fonts and database assets needed to reopen offline after the first successful load. Verify persistence across a browser reload. See [Drift platform support](https://drift.simonbinder.eu/platforms/), [Drift web setup](https://drift.simonbinder.eu/platforms/web/) and [project verification commands](../AGENTS.md).

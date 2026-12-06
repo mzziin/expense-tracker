@@ -4,18 +4,20 @@ Build a personal, offline-first Flutter app for a student whose allowance arrive
 
 ## Product scope
 
-- Start each INR budget on the local date it is added. Day 1 is the start date and day 30 is 29 calendar days later. A top-up increases the active budget and keeps its end date. Starting fresh creates a separate 30-day budget.
-- Support Rent, Food, Miscellaneous, Savings and custom spending categories. Allow unallocated funds and overspending. The Savings target tracks a goal. Only a manually logged contribution debits spendable funds.
-- Show the overall remaining balance alongside a separately labeled daily allowance for Food and Miscellaneous. Pace their combined allocations across the remaining days. Charge each purchase to its entry date and immediately recompute subsequent days. Rent, other fixed expenses and manual Savings contributions reduce the overall balance while preserving the Food/Miscellaneous allowance. Use integer paise throughout (₹1 = 100 paise). See the [formulas and worked example](docs/architecture.md#food-and-miscellaneous-daily-allowance).
-- Allow logging and editing for past and present local dates and times. Disable future selections and enforce the same limit in domain validation on save. Support notes, payment mode, editing, deletion with Undo, category filtering and daily totals.
-- Run locally on Android, Linux and Chrome. The core flows must work offline, including reopening the web app after its first successful online load.
+1. **Start a budget when the allowance arrives.** The local start date is day 1. Day 30 is `startDate + 29 calendar days`. A top-up adds funds to the active period on the day received. Starting fresh creates a separate period.
+2. **Set aside fixed costs once at setup.** Rent and other named fixed bills are optional. With ₹8,000 received and ₹2,000 set aside for Rent, the spendable pool opens at ₹6,000. All of it is available for daily spending.
+3. **Show Today’s Remaining Budget.** In the example, day 1 opens at ₹200. Charge each everyday purchase in full to its entered day, then spread the remaining pool across the days still to come. Use integer paise for all arithmetic.
+4. **Log a purchase with an amount, tag and optional note.** Food, Miscellaneous and custom expense tags all draw from the same pool. Support past and present entries, category filtering, date lookup, editing, and deletion with Undo. Enforce the timestamp limit in both the picker and the domain.
+5. **Log Savings when money is transferred.** Savings starts at zero for a new period. Each manual transfer increases the saved total, reduces spendable funds once and recalculates the allowance from the transfer date onward.
+
+Use [the accounting formulas and acceptance example](docs/architecture.md#rolling-daily-budget) when implementing these rules. Android, Linux and Chrome must support the core flows offline, including reopening the web app after its first successful online load.
 
 ## Interaction and visual standards
 
-- Use opaque layered charcoal surfaces, 20–24 px card radii and subtle tonal edges. Give the period balance the largest type and today's allowance a distinct, persistent label. Use tabular figures and Indian digit grouping for money.
-- Use emerald for positive remaining balances and Savings, amber as a spending limit approaches and muted coral for overspending. Pair progress bars with amounts or text such as “₹150 over”. Keep an exact zero distinguishable from a deficit.
+- Use opaque layered charcoal surfaces, 20–24 px card radii and subtle tonal edges. Give “Today’s Remaining Budget” the largest type. Show the period’s spendable balance and days left beside it. Use tabular figures and Indian digit grouping for money.
+- Use emerald for positive remaining balances and Savings, amber as the daily budget runs low and muted coral for overspending. Pair progress bars with amounts or text such as “₹150 over”. Keep an exact zero distinguishable from a deficit.
 - Place a Bento summary over two columns of category cards. Allow one column when large text or a narrow window needs it. Below the cards, use a horizontal date-pill strip, compact date-picker dialog and daily list. Keep selection and scroll position through a save.
-- Keep Add expense within thumb reach. Open an amount-first bottom sheet with a custom numpad, category chips and a visible Save action. Put optional fields behind Details. Support hardware digits, Backspace, Enter, keyboard focus and screen-reader labels on desktop and mobile.
+- Keep Add expense within thumb reach. Open an amount-first bottom sheet with a custom numpad, category chips and a visible Save action. Keep the note optional and expose the date and time in Details. Support hardware digits, Backspace, Enter, keyboard focus and screen-reader labels on desktop and mobile.
 - Target under three seconds from tapping Add to saving a familiar amount with the category already selected. A tap should give immediate feedback. Keep animation short and interruptible, respect reduced motion, and retain the draft on a failed write. Close the sheet on a successful local commit.
 
 ## Engineering workflow
@@ -42,4 +44,4 @@ flutter build linux
 
 Use `flutter run -d chrome`, `flutter run -d linux` and `flutter run -d <android-device-id>` for interaction checks. On each target, start a budget, top it up, record a Food purchase and a Savings contribution, then check both balances. Backdate an entry, delete and undo it, then reopen and check the ledger. In Chrome, additionally load the release web build from localhost, disconnect the network, reload, add an entry and reload again. Verify both the app shell and saved data are available.
 
-Cover the worked example, last-day rounding, a negative Food/Miscellaneous balance, and a 30-day window crossing a month or year boundary. Check early restart, top-up, midnight/resume, future timestamp rejection on create and edit, and backdating into a prior period. Verify that changing the Savings target has no cash effect and that a Rent payment or Savings contribution preserves daily pacing. Check quick-add timing with a preselected category and a three-digit purchase. Check large text, reduced motion and keyboard entry on a narrow and a wide layout. Report which targets were exercised.
+Use the architecture document’s worked example as a domain acceptance test. Check that a setup retry charges Rent once, a custom tag spends from the same pool as Food, and a backdated Savings transfer changes allowances from its date onward. Cover paise remainders on day 30, deficits, top-ups, early restart, month/year boundaries, midnight/resume and future timestamps on create and edit. Check quick-add timing with a preselected category and a three-digit purchase, plus large text, reduced motion and keyboard entry. Record the targets exercised.
