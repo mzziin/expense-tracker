@@ -145,9 +145,12 @@ class _DashboardState extends ConsumerState<Dashboard>
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              'Expense Tracker',
-              style: Theme.of(context).textTheme.titleMedium,
+            Flexible(
+              child: Text(
+                'Expense Tracker',
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
           ],
         ),
@@ -405,62 +408,81 @@ class _DashboardState extends ConsumerState<Dashboard>
             const SizedBox(height: 10),
             LayoutBuilder(
               builder: (context, constraints) {
-                final width =
+                final columns =
                     constraints.maxWidth < 310 ||
                         MediaQuery.textScalerOf(context).scale(1) > 1.4
-                    ? constraints.maxWidth
-                    : (constraints.maxWidth - 12) / 2;
-                return Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
+                    ? 1
+                    : 2;
+                Widget card(ExpenseTag category) {
+                  final total = ledger.entries
+                      .where(
+                        (item) =>
+                            item.tagId == category.id &&
+                            (period == null
+                                ? civilDay(item.at) == selected
+                                : item.periodId == period.id),
+                      )
+                      .fold(0, (sum, item) => sum + item.amount);
+                  return _Panel(
+                    onTap: () => setState(
+                      () => tag = tag == category.id ? null : category.id,
+                    ),
+                    color: tag == category.id ? const Color(0xff594033) : null,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              category.label == 'Food'
+                                  ? Icons.restaurant_rounded
+                                  : category.label == 'Miscellaneous'
+                                  ? Icons.grid_view_rounded
+                                  : Icons.sell_outlined,
+                              size: 18,
+                              color: const Color(0xffffba92),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(child: Text(category.label)),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        const Spacer(),
+                        Text(
+                          money(total),
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return Column(
                   children: [
-                    for (final category in ledger.tags)
-                      SizedBox(
-                        width: width,
-                        child: _Panel(
-                          onTap: () => setState(
-                            () => tag = tag == category.id ? null : category.id,
-                          ),
-                          color: tag == category.id
-                              ? const Color(0xff594033)
-                              : null,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    for (
+                      var start = 0;
+                      start < ledger.tags.length;
+                      start += columns
+                    )
+                      Padding(
+                        padding: EdgeInsets.only(top: start == 0 ? 0 : 12),
+                        child: IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Wrap(
-                                spacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Icon(
-                                    category.label == 'Food'
-                                        ? Icons.restaurant_rounded
-                                        : category.label == 'Miscellaneous'
-                                        ? Icons.grid_view_rounded
-                                        : Icons.sell_outlined,
-                                    size: 18,
-                                    color: const Color(0xffffba92),
-                                  ),
-                                  Text(category.label),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                money(
-                                  ledger.entries
-                                      .where(
-                                        (item) =>
-                                            item.tagId == category.id &&
-                                            (period == null
-                                                ? civilDay(item.at) == selected
-                                                : item.periodId == period.id),
-                                      )
-                                      .fold(
-                                        0,
-                                        (sum, item) => sum + item.amount,
-                                      ),
+                              for (
+                                var column = 0;
+                                column < columns;
+                                column++
+                              ) ...[
+                                if (column > 0) const SizedBox(width: 12),
+                                Expanded(
+                                  child: start + column < ledger.tags.length
+                                      ? card(ledger.tags[start + column])
+                                      : const SizedBox.shrink(),
                                 ),
-                                style: Theme.of(context).textTheme.titleLarge,
-                              ),
+                              ],
                             ],
                           ),
                         ),

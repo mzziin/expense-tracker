@@ -40,6 +40,33 @@ void main() {
     }
 
     await settleLedger();
+    tester.view.physicalSize = const Size(350, 1000);
+    await tester.pumpAndSettle();
+    final foodCard = find
+        .ancestor(of: find.text('Food'), matching: find.byType(InkWell))
+        .first;
+    final miscellaneousCard = find
+        .ancestor(
+          of: find.text('Miscellaneous'),
+          matching: find.byType(InkWell),
+        )
+        .first;
+    expect(
+      tester.getTopLeft(foodCard).dy,
+      tester.getTopLeft(miscellaneousCard).dy,
+    );
+    expect(tester.getSize(foodCard), tester.getSize(miscellaneousCard));
+    final foodTotal = find.descendant(of: foodCard, matching: find.text('₹0'));
+    final miscellaneousTotal = find.descendant(
+      of: miscellaneousCard,
+      matching: find.text('₹0'),
+    );
+    expect(
+      tester.getTopLeft(foodTotal).dy,
+      tester.getTopLeft(miscellaneousTotal).dy,
+    );
+    tester.view.physicalSize = const Size(480, 1000);
+    await tester.pumpAndSettle();
     expect(find.text('₹200'), findsOneWidget);
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
