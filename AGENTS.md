@@ -14,7 +14,7 @@ Use [the accounting formulas and acceptance example](docs/architecture.md#rollin
 
 ## Interaction and visual standards
 
-- Use a pitch-black background, dark green surfaces, lime highlights, an engraved balance card, 20–24 px card radii and subtle tonal edges. Give “Today’s Remaining Budget” the largest type. Show the period’s spendable balance and days left beside it. Use tabular figures and Indian digit grouping for money.
+- Use a white background, pale green surfaces, lime highlights and dark text, an engraved balance card, 20–24 px card radii and subtle tonal edges. Give “Today’s Remaining Budget” the largest type. Show the period’s spendable balance and days left beside it. Use tabular figures and Indian digit grouping for money.
 - Use lime for positive progress and emerald for Savings, amber as the daily budget runs low and muted coral for overspending. Pair progress bars with amounts or text such as “₹150 over”. Keep an exact zero distinguishable from a deficit.
 - Place a Bento summary over two columns of category cards. Allow one column when large text or a narrow window needs it. Below the cards, use a horizontal date-pill strip, compact date-picker dialog and daily list. Keep selection and scroll position through a save.
 - Keep Add expense within thumb reach. Open an amount-first bottom sheet with a custom numpad, category chips and a visible Save action. Keep the note optional and expose the date and time in Details. Support hardware digits, Backspace, Enter, keyboard focus and screen-reader labels on desktop and mobile.
