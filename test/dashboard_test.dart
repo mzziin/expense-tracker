@@ -123,6 +123,8 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).first,
     );
+    await Scrollable.ensureVisible(tester.element(menu), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(menu);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
@@ -133,6 +135,24 @@ void main() {
     await tester.pump();
     await settleLedger();
     expect(find.text('₹80'), findsOneWidget);
+    final deleteBudget = find.text('Delete budget');
+    await tester.ensureVisible(deleteBudget);
+    await tester.tap(deleteBudget);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Budget deleted'), findsNothing);
+    expect(find.text('Daily spending · ₹120'), findsOneWidget);
+
+    await tester.tap(deleteBudget);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete budget'));
+    await tester.pump();
+    await settleLedger();
+    expect(find.text('Budget deleted'), findsOneWidget);
+    expect(find.text('₹150'), findsOneWidget);
+    expect(find.text('Daily spending · ₹0'), findsOneWidget);
+    expect(find.textContaining('Budget 3 ·'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 1));
   });

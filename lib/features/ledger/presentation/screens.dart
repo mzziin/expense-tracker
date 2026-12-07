@@ -44,6 +44,7 @@ class _DashboardState extends ConsumerState<Dashboard>
   int? tag;
   int? lastTag;
   int? historyPeriod;
+  bool deletingBudget = false;
 
   @override
   void initState() {
@@ -100,6 +101,48 @@ class _DashboardState extends ConsumerState<Dashboard>
       ),
     );
     if (usedTag != null && mounted) setState(() => lastTag = usedTag);
+  }
+
+  Future<void> _deleteBudget(BudgetPeriod period) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete budget?'),
+        content: Text(
+          'Delete the budget from ${DateFormat.yMMMd().format(period.start)} '
+          'to ${DateFormat.yMMMd().format(period.end)}? This permanently '
+          'deletes its expenses, Savings transfers, top-ups and fixed costs.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete budget'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => deletingBudget = true);
+    try {
+      await ref.read(repositoryProvider).deletePeriod(period.id);
+      if (!mounted) return;
+      setState(() {
+        if (historyPeriod == period.id || historyPeriod == null) {
+          historyPeriod = null;
+          selected = today;
+        }
+      });
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Budget deleted')));
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    } finally {
+      if (mounted) setState(() => deletingBudget = false);
+    }
   }
 
   Future<void> _remove(LedgerEntry entry) async {
@@ -366,10 +409,19 @@ class _DashboardState extends ConsumerState<Dashboard>
                   ),
                   label: Text('Savings · ${money(saved)} total'),
                 ),
+                if (balancePeriod != null)
+                  OutlinedButton.icon(
+                    onPressed: deletingBudget
+                        ? null
+                        : () => _deleteBudget(balancePeriod),
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete budget'),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
-            if (ledger.periods.length > 1)
+            if (ledger.periods.length > 1 ||
+                (ledger.periods.isNotEmpty && active == null))
               DropdownButton<int>(
                 value: balancePeriod?.id,
                 hint: const Text('Budget history'),

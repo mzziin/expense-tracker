@@ -147,6 +147,54 @@ void main() {
     },
   );
 
+  test(
+    'budget deletion removes only records assigned to that budget',
+    () async {
+      final database = LedgerDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final now = DateTime(2026, 6, 10, 12);
+      final dayBefore = now.subtract(const Duration(days: 1));
+      Future<void> start(String id) => database.startPeriod(
+        operationId: id,
+        now: now,
+        allowance: 800000,
+        fixedCosts: const [FixedCost('Rent', 200000)],
+      );
+      await start('first');
+      final before = await database.watch().first;
+      final first = before.periods.single;
+      Future<void> add(String id, EntryKind kind, DateTime date) =>
+          database.saveEntry(
+            LedgerEntry(
+              id: id,
+              kind: kind,
+              amount: 1000,
+              at: date,
+              tagId: kind == EntryKind.purchase ? before.tags.first.id : null,
+            ),
+            now,
+          );
+
+      await add('old-purchase', EntryKind.purchase, now);
+      await add('old-savings', EntryKind.savings, now);
+      await add('old-top-up', EntryKind.topUp, now);
+      await add('unassigned-purchase', EntryKind.purchase, dayBefore);
+      await start('overlapping');
+      await add('new-purchase', EntryKind.purchase, now);
+
+      await database.deletePeriod(first.id);
+      await database.deletePeriod(first.id);
+      final after = await database.watch().first;
+      expect(after.periods.single.id, isNot(first.id));
+      expect(after.periods.single.fixedCosts.single.label, 'Rent');
+      expect(
+        after.entries.map((entry) => entry.id),
+        unorderedEquals(['unassigned-purchase', 'new-purchase']),
+      );
+      expect(after.tags.map((tag) => tag.id), before.tags.map((tag) => tag.id));
+    },
+  );
+
   test('paise, negative balances, and the last day use integer math', () {
     expect(parsePaise('200.03'), 20003);
     expect(parsePaise('200.003'), isNull);

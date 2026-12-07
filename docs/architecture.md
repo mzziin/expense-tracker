@@ -6,7 +6,7 @@ Start a budget on the local date the allowance arrives. The window runs from `st
 
 Setup asks for the allowance amount and optional named fixed costs such as Rent. Show the resulting spendable pool and day-one allowance before Save. Commit the period and its fixed deductions together. A ₹2,000 Rent allocation consumes ₹2,000 at setup. It appears in the period’s fixed-cost breakdown, and paying the bill from that money requires no further entry.
 
-A top-up is a dated addition to the active pool and preserves the end date. Starting a new budget creates an independent 30-day window with its own allowance and fixed costs. On an early restart, the newest period covering today is active. Keep earlier balances and entry assignments in history. The new period starts with the newly entered allowance.
+A top-up is a dated addition to the active pool and preserves the end date. Starting a new budget creates an independent 30-day window with its own allowance and fixed costs. On an early restart, the newest period covering today is active. Keep earlier balances and entry assignments in history. The new period starts with the newly entered allowance. Confirming budget deletion permanently removes the period and its assigned purchases, Savings transfers, top-ups and fixed costs in one transaction. Deletion uses the budget ID so overlapping periods and unassigned entries remain available.
 
 ## Rolling daily budget
 

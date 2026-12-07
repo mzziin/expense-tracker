@@ -168,6 +168,13 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
   });
 
   @override
+  Future<void> deletePeriod(int id) => transaction(() async {
+    await (delete(records)..where((row) => row.periodId.equals(id))).go();
+    await (delete(bills)..where((row) => row.periodId.equals(id))).go();
+    await (delete(periods)..where((row) => row.id.equals(id))).go();
+  });
+
+  @override
   Future<void> saveEntry(LedgerEntry entry, DateTime now) => transaction(
     () async {
       entry.validate(now);

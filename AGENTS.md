@@ -9,6 +9,7 @@ Build a personal, offline-first Flutter app for a student whose allowance arrive
 3. **Show Today’s Remaining Budget.** In the example, day 1 opens at ₹200. Charge each everyday purchase in full to its entered day, then spread the remaining pool across the days still to come. Use integer paise for all arithmetic.
 4. **Log a purchase with an amount, tag and optional note.** Food, Miscellaneous and custom expense tags all draw from the same pool. Support past and present entries, category filtering, date lookup, editing, and deletion with Undo. Enforce the timestamp limit in both the picker and the domain.
 5. **Log Savings when money is transferred.** Savings starts at zero for a new period. Each manual transfer increases the saved total, reduces spendable funds once and recalculates the allowance from the transfer date onward.
+6. **Delete a budget and its history.** Require confirmation before permanently deleting the period, its purchases, Savings transfers, top-ups and fixed costs. Use its budget ID so other budgets and unassigned purchases stay in the ledger.
 
 Use [the accounting formulas and acceptance example](docs/architecture.md#rolling-daily-budget) when implementing these rules. Android, Linux and Chrome must support the core flows offline, including reopening the web app after its first successful online load.
 

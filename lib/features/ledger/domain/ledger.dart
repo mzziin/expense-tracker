@@ -149,6 +149,7 @@ abstract interface class LedgerRepository {
     required List<FixedCost> fixedCosts,
   });
 
+  Future<void> deletePeriod(int id);
   Future<void> saveEntry(LedgerEntry entry, DateTime now);
   Future<void> deleteEntry(String id);
   Future<void> restoreEntry(LedgerEntry entry);
