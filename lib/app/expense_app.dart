@@ -32,28 +32,28 @@ class ExpenseApp extends StatelessWidget {
         routerConfig: _router,
         theme: ThemeData(
           fontFamily: 'Inter',
-          brightness: Brightness.light,
+          brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xffb6ff00),
-            brightness: Brightness.light,
-            surface: const Color(0xfff7f9f2),
-            primary: const Color(0xff456400),
-            onPrimary: Colors.white,
-            onSurface: const Color(0xff202817),
-            outlineVariant: const Color(0xffcdd8bd),
+            seedColor: const Color(0xff46e6ff),
+            brightness: Brightness.dark,
+            surface: const Color(0xff101619),
+            primary: const Color(0xff46e6ff),
+            onPrimary: Colors.black,
+            onSurface: const Color(0xfff0f6f8),
+            outlineVariant: const Color(0xff20343c),
           ),
-          scaffoldBackgroundColor: Colors.white,
+          scaffoldBackgroundColor: const Color(0xff000000),
           appBarTheme: const AppBarTheme(
-            backgroundColor: Colors.white,
+            backgroundColor: Color(0xff000000),
             elevation: 0,
             scrolledUnderElevation: 0,
           ),
           bottomSheetTheme: const BottomSheetThemeData(
-            backgroundColor: Color(0xfff7f9f2),
+            backgroundColor: Color(0xff101619),
             showDragHandle: true,
           ),
           floatingActionButtonTheme: const FloatingActionButtonThemeData(
-            backgroundColor: Color(0xffb6ff00),
+            backgroundColor: Color(0xff46e6ff),
             foregroundColor: Color(0xff000000),
             shape: StadiumBorder(),
             elevation: 0,
@@ -63,15 +63,11 @@ class ExpenseApp extends StatelessWidget {
             showCheckmark: false,
           ),
           filledButtonTheme: FilledButtonThemeData(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(44, 48),
-              backgroundColor: const Color(0xffb6ff00),
-              foregroundColor: const Color(0xff202817),
-            ),
+            style: FilledButton.styleFrom(minimumSize: const Size(44, 48)),
           ),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
-            fillColor: const Color(0xfff0f4e8),
+            fillColor: const Color(0xff172126),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(18),
               borderSide: BorderSide.none,

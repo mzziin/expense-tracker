@@ -19,14 +19,14 @@ class BalanceCard extends StatelessWidget {
             end: Alignment.bottomRight,
             colors: cool
                 ? const [
-                    Color(0xfff9fdf1),
-                    Color(0xffeef8db),
-                    Color(0xffddf3ba),
+                    Color(0xff0a1318),
+                    Color(0xff11252e),
+                    Color(0xff193742),
                   ]
                 : const [
-                    Color(0xfff8ffeb),
-                    Color(0xffe8fac3),
-                    Color(0xffcafa79),
+                    Color(0xff09131a),
+                    Color(0xff112b35),
+                    Color(0xff15414e),
                   ],
           ),
         ),
@@ -43,7 +43,7 @@ class _Engraving extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
-      ..color = const Color(0x3564862d)
+      ..color = const Color(0x3846e6ff)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     canvas.save();

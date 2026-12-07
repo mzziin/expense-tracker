@@ -345,8 +345,8 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                               padding: const EdgeInsets.all(3),
                               child: FilledButton.tonal(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xffeaf1df),
-                                  foregroundColor: const Color(0xff202817),
+                                  backgroundColor: const Color(0xff1b2b33),
+                                  foregroundColor: const Color(0xfff0f6f8),
                                   minimumSize: const Size(48, 48),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(17),
