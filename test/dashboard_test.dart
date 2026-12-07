@@ -27,6 +27,18 @@ void main() {
         allowance: 300000,
         fixedCosts: const [],
       );
+      final food = await database.select(database.tags).get();
+      await database.saveEntry(
+        LedgerEntry(
+          id: 'previous-budget-purchase',
+          kind: EntryKind.purchase,
+          amount: 2500,
+          at: now,
+          tagId: food.first.id,
+          note: 'Purchase from previous budget',
+        ),
+        now,
+      );
       await database.startPeriod(
         operationId: 'dashboard-test',
         now: now,
@@ -95,8 +107,9 @@ void main() {
     }
 
     await switchBudget(2);
-    expect(find.text('₹150'), findsOneWidget);
+    expect(find.text('₹125'), findsOneWidget);
     expect(find.text('20 days left'), findsOneWidget);
+    expect(find.text('Daily spending · ₹25'), findsOneWidget);
     expect(find.text('Top up'), findsNothing);
     await switchBudget(1);
     expect(find.text('₹900'), findsOneWidget);
@@ -150,8 +163,10 @@ void main() {
     await tester.pump();
     await settleLedger();
     expect(find.text('Budget deleted'), findsOneWidget);
-    expect(find.text('₹150'), findsOneWidget);
-    expect(find.text('Daily spending · ₹0'), findsOneWidget);
+    expect(find.text('₹125'), findsOneWidget);
+    expect(find.text('Daily spending · ₹25'), findsOneWidget);
+    expect(find.text('Purchase from previous budget'), findsOneWidget);
+    expect(find.text('₹120'), findsNothing);
     expect(find.textContaining('Budget 3 ·'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 1));

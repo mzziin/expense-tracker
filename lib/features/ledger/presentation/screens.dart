@@ -244,8 +244,15 @@ class _DashboardState extends ConsumerState<Dashboard>
     final dateBudget = period != null && period.covers(selected)
         ? DailyBudget.calculate(period, selected, ledger.entries)
         : null;
+    final lookupPeriod = dateBudget == null
+        ? ledger.periodFor(selected)
+        : period;
     final entries = ledger.entries
-        .where((item) => civilDay(item.at) == selected)
+        .where(
+          (item) =>
+              civilDay(item.at) == selected &&
+              item.periodId == lookupPeriod?.id,
+        )
         .toList();
     final dailyTotal = entries
         .where((item) => item.kind == EntryKind.purchase)
