@@ -13,14 +13,27 @@ void main() {
   ) async {
     final database = LedgerDatabase(NativeDatabase.memory());
     addTearDown(database.close);
-    await tester.runAsync(
-      () => database.startPeriod(
+    await tester.runAsync(() async {
+      final now = DateTime.now();
+      await database.startPeriod(
+        operationId: 'ended-budget',
+        now: now.subtract(const Duration(days: 40)),
+        allowance: 90000,
+        fixedCosts: const [],
+      );
+      await database.startPeriod(
+        operationId: 'previous-budget',
+        now: now.subtract(const Duration(days: 10)),
+        allowance: 300000,
+        fixedCosts: const [],
+      );
+      await database.startPeriod(
         operationId: 'dashboard-test',
-        now: DateTime.now(),
+        now: now,
         allowance: 800000,
         fixedCosts: const [FixedCost('Rent', 200000)],
-      ),
-    );
+      );
+    });
     tester.view.physicalSize = const Size(480, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -68,6 +81,25 @@ void main() {
     tester.view.physicalSize = const Size(480, 1000);
     await tester.pumpAndSettle();
     expect(find.text('₹200'), findsOneWidget);
+    Future<void> switchBudget(int id) async {
+      await tester.tap(find.byType(DropdownButton<int>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Budget $id ·').last);
+      await tester.pumpAndSettle();
+    }
+
+    await switchBudget(2);
+    expect(find.text('₹150'), findsOneWidget);
+    expect(find.text('20 days left'), findsOneWidget);
+    expect(find.text('Top up'), findsNothing);
+    await switchBudget(1);
+    expect(find.text('₹900'), findsOneWidget);
+    expect(find.text('Period ended'), findsOneWidget);
+    await switchBudget(3);
+    expect(find.text('₹200'), findsOneWidget);
+    expect(find.text('30 days left'), findsOneWidget);
+    expect(find.text('Top up'), findsOneWidget);
+
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
     for (final digit in ['1', '2', '0']) {

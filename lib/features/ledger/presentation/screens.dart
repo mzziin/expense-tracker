@@ -187,20 +187,20 @@ class _DashboardState extends ConsumerState<Dashboard>
 
   Widget _content(Ledger ledger) {
     final active = ledger.periodFor(today);
-    final budget = active == null
+    final chosenPeriod = ledger.periods
+        .where((item) => item.id == historyPeriod)
+        .firstOrNull;
+    final balancePeriod = chosenPeriod ?? active;
+    final balanceDay = balancePeriod != null && today.isAfter(balancePeriod.end)
+        ? balancePeriod.end
+        : today;
+    final budget = balancePeriod == null
         ? null
-        : DailyBudget.calculate(active, today, ledger.entries);
-    final period =
-        ledger.periods.where((item) => item.id == historyPeriod).firstOrNull ??
-        ledger.periodFor(selected);
-    final summaryDay = period == null
-        ? null
-        : period.covers(selected)
-        ? selected
-        : period.end;
-    final dateBudget = period == null || summaryDay == null
-        ? null
-        : DailyBudget.calculate(period, summaryDay, ledger.entries);
+        : DailyBudget.calculate(balancePeriod, balanceDay, ledger.entries);
+    final period = chosenPeriod ?? ledger.periodFor(selected);
+    final dateBudget = period != null && period.covers(selected)
+        ? DailyBudget.calculate(period, selected, ledger.entries)
+        : null;
     final entries = ledger.entries
         .where((item) => civilDay(item.at) == selected)
         .toList();
@@ -216,10 +216,11 @@ class _DashboardState extends ConsumerState<Dashboard>
         .fold(0, (sum, item) => sum + item.amount);
     final dailySpending = List<int>.filled(7, 0);
     for (final entry in ledger.entries) {
-      if (entry.kind != EntryKind.purchase || entry.periodId != active?.id) {
+      if (entry.kind != EntryKind.purchase ||
+          entry.periodId != balancePeriod?.id) {
         continue;
       }
-      final age = today.difference(civilDay(entry.at)).inDays;
+      final age = balanceDay.difference(civilDay(entry.at)).inDays;
       if (age >= 0 && age < 7) dailySpending[6 - age] += entry.amount;
     }
     final color = budget == null || budget.remaining > budget.opening ~/ 4
@@ -239,7 +240,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    DateFormat('EEE, MMM d').format(today).toUpperCase(),
+                    DateFormat('EEE, MMM d').format(balanceDay).toUpperCase(),
                     style: const TextStyle(
                       fontSize: 11,
                       letterSpacing: 1.6,
@@ -247,9 +248,11 @@ class _DashboardState extends ConsumerState<Dashboard>
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Today’s Remaining Budget',
-                    style: TextStyle(color: Color(0xffffede5)),
+                  Text(
+                    balanceDay == today
+                        ? 'Today’s Remaining Budget'
+                        : 'Remaining Budget on ${DateFormat.MMMd().format(balanceDay)}',
+                    style: const TextStyle(color: Color(0xffffede5)),
                   ),
                   if (budget == null) ...[
                     const Text(
@@ -285,7 +288,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                           : 0,
                       borderRadius: BorderRadius.circular(8),
                       color: color,
-                      semanticsLabel: 'Share of today’s budget remaining',
+                      semanticsLabel: 'Share of the daily budget remaining',
                     ),
                     if (dailySpending.any((total) => total > 0)) ...[
                       const SizedBox(height: 14),
@@ -300,7 +303,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                           for (var index = 0; index < 7; index++)
                             Tooltip(
                               message:
-                                  '${DateFormat.MMMd().format(today.subtract(Duration(days: 6 - index)))} · ${money(dailySpending[index])}',
+                                  '${DateFormat.MMMd().format(balanceDay.subtract(Duration(days: 6 - index)))} · ${money(dailySpending[index])}',
                               child: SizedBox(
                                 width: 13,
                                 height: 28,
@@ -332,7 +335,11 @@ class _DashboardState extends ConsumerState<Dashboard>
                       runSpacing: 8,
                       children: [
                         Text('${money(budget.pool)} spendable'),
-                        Text('${budget.daysLeft} days left'),
+                        Text(
+                          balanceDay == today
+                              ? '${budget.daysLeft} days left'
+                              : 'Period ended',
+                        ),
                         Text('${money(budget.saved)} saved this period'),
                       ],
                     ),
@@ -345,7 +352,7 @@ class _DashboardState extends ConsumerState<Dashboard>
               spacing: 8,
               runSpacing: 4,
               children: [
-                if (budget != null)
+                if (active != null && balancePeriod?.id == active.id)
                   OutlinedButton.icon(
                     onPressed: () => _add(ledger, kind: EntryKind.topUp),
                     icon: const Icon(Icons.add),
@@ -364,7 +371,7 @@ class _DashboardState extends ConsumerState<Dashboard>
             const SizedBox(height: 16),
             if (ledger.periods.length > 1)
               DropdownButton<int>(
-                value: historyPeriod ?? period?.id,
+                value: balancePeriod?.id,
                 hint: const Text('Budget history'),
                 isExpanded: true,
                 items: ledger.periods.reversed
@@ -383,15 +390,14 @@ class _DashboardState extends ConsumerState<Dashboard>
                   );
                   setState(() {
                     historyPeriod = id;
-                    selected = chosen.id == active?.id ? today : chosen.start;
+                    selected = today.isAfter(chosen.end) ? chosen.end : today;
                   });
                 },
               ),
-            if (period != null &&
-                dateBudget != null &&
-                (selected != today || period.id != active?.id))
+            if (dateBudget != null &&
+                (selected != balanceDay || period?.id != balancePeriod?.id))
               Text(
-                '${DateFormat.MMMd().format(summaryDay!)} · ${money(dateBudget.remaining)} daily remaining · ${money(dateBudget.pool)} spendable',
+                '${DateFormat.MMMd().format(selected)} · ${money(dateBudget.remaining)} daily remaining · ${money(dateBudget.pool)} spendable',
               ),
             if (period != null && period.fixedCosts.isNotEmpty)
               ExpansionTile(
@@ -502,7 +508,6 @@ class _DashboardState extends ConsumerState<Dashboard>
                     if (picked != null && mounted) {
                       setState(() {
                         selected = civilDay(picked);
-                        historyPeriod = null;
                       });
                     }
                   },
@@ -530,7 +535,6 @@ class _DashboardState extends ConsumerState<Dashboard>
                               selected: selected == day,
                               onSelected: (_) => setState(() {
                                 selected = day;
-                                historyPeriod = null;
                               }),
                             ),
                           ),
