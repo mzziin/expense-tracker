@@ -429,6 +429,23 @@ class _DashboardState extends ConsumerState<Dashboard>
                                 : item.periodId == period.id),
                       )
                       .fold(0, (sum, item) => sum + item.amount);
+                  final compact = columns == 2 && constraints.maxWidth < 380;
+                  final icon = Icon(
+                    category.label == 'Food'
+                        ? Icons.restaurant_rounded
+                        : category.label == 'Miscellaneous'
+                        ? Icons.grid_view_rounded
+                        : Icons.sell_outlined,
+                    size: 18,
+                    color: const Color(0xffffba92),
+                  );
+                  final label = category.label == 'Miscellaneous'
+                      ? FittedBox(
+                          alignment: AlignmentDirectional.centerStart,
+                          fit: BoxFit.scaleDown,
+                          child: Text(category.label, maxLines: 1),
+                        )
+                      : Text(category.label);
                   return _Panel(
                     onTap: () => setState(
                       () => tag = tag == category.id ? null : category.id,
@@ -437,22 +454,19 @@ class _DashboardState extends ConsumerState<Dashboard>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              category.label == 'Food'
-                                  ? Icons.restaurant_rounded
-                                  : category.label == 'Miscellaneous'
-                                  ? Icons.grid_view_rounded
-                                  : Icons.sell_outlined,
-                              size: 18,
-                              color: const Color(0xffffba92),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text(category.label)),
-                          ],
-                        ),
+                        if (compact) ...[
+                          icon,
+                          const SizedBox(height: 5),
+                          label,
+                        ] else
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              icon,
+                              const SizedBox(width: 8),
+                              Expanded(child: label),
+                            ],
+                          ),
                         const SizedBox(height: 6),
                         const Spacer(),
                         Text(

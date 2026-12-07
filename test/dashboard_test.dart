@@ -69,6 +69,12 @@ void main() {
       tester.getTopLeft(miscellaneousCard).dy,
     );
     expect(tester.getSize(foodCard), tester.getSize(miscellaneousCard));
+    final miscellaneousLabel = find.text('Miscellaneous');
+    expect(tester.widget<Text>(miscellaneousLabel).maxLines, 1);
+    final labelBounds = tester.getRect(miscellaneousLabel);
+    final cardBounds = tester.getRect(miscellaneousCard);
+    expect(cardBounds.contains(labelBounds.topLeft), isTrue);
+    expect(cardBounds.contains(labelBounds.bottomRight), isTrue);
     final foodTotal = find.descendant(of: foodCard, matching: find.text('₹0'));
     final miscellaneousTotal = find.descendant(
       of: miscellaneousCard,
