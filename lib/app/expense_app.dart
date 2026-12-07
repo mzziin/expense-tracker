@@ -34,23 +34,27 @@ class ExpenseApp extends StatelessWidget {
           fontFamily: 'Inter',
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xffffa074),
+            seedColor: const Color(0xffb6ff00),
             brightness: Brightness.dark,
-            surface: const Color(0xff252425),
+            surface: const Color(0xff101410),
+            primary: const Color(0xffb6ff00),
+            onPrimary: Colors.black,
+            onSurface: const Color(0xfff3f6f1),
+            outlineVariant: const Color(0xff263226),
           ),
-          scaffoldBackgroundColor: const Color(0xff171617),
+          scaffoldBackgroundColor: const Color(0xff000000),
           appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xff171617),
+            backgroundColor: Color(0xff000000),
             elevation: 0,
             scrolledUnderElevation: 0,
           ),
           bottomSheetTheme: const BottomSheetThemeData(
-            backgroundColor: Color(0xff222124),
+            backgroundColor: Color(0xff101410),
             showDragHandle: true,
           ),
           floatingActionButtonTheme: const FloatingActionButtonThemeData(
-            backgroundColor: Color(0xffffb58c),
-            foregroundColor: Color(0xff301b14),
+            backgroundColor: Color(0xffb6ff00),
+            foregroundColor: Color(0xff000000),
             shape: StadiumBorder(),
             elevation: 0,
           ),
@@ -63,7 +67,7 @@ class ExpenseApp extends StatelessWidget {
           ),
           inputDecorationTheme: InputDecorationTheme(
             filled: true,
-            fillColor: const Color(0xff2c2a2c),
+            fillColor: const Color(0xff171e16),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(18),
               borderSide: BorderSide.none,
