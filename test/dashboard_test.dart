@@ -133,6 +133,24 @@ void main() {
     expect(find.text('30 days left'), findsOneWidget);
     expect(find.text('Top up'), findsOneWidget);
 
+    final actionStrip = find.byKey(const ValueKey('budget-actions'));
+    final fixedCosts = find.text('Fixed costs');
+    final savings = find.text('Savings · ₹0 total');
+    expect(
+      tester.getTopLeft(savings).dx,
+      lessThan(tester.getTopLeft(fixedCosts).dx),
+    );
+    final beforeScroll = tester.getTopLeft(fixedCosts).dx;
+    await tester.drag(actionStrip, const Offset(-220, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(fixedCosts).dx, lessThan(beforeScroll));
+    await tester.tap(fixedCosts);
+    await tester.pumpAndSettle();
+    expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('₹2,000'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close fixed costs'));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
     for (final (digit, draft) in [('1', '₹1'), ('2', '₹12'), ('0', '₹120')]) {

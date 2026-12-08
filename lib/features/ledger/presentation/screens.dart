@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -121,6 +122,64 @@ class _DashboardState extends ConsumerState<Dashboard>
       if (mounted) showFailure(context, error);
     }
   }
+
+  Future<void> _showFixedCosts(BudgetPeriod period) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        sheetAnimationStyle: ExpenseMotion.overlay(context),
+        builder: (context) => SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              ExpenseSpace.inset,
+              0,
+              ExpenseSpace.inset,
+              ExpenseSpace.inset,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Fixed costs',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close fixed costs',
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ],
+                    ),
+                    if (period.fixedCosts.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
+                          vertical: ExpenseSpace.gap,
+                        ),
+                        child: Text('No fixed costs for this budget.'),
+                      ),
+                    for (final cost in period.fixedCosts)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(cost.label),
+                        trailing: Text(money(cost.amount), style: tabularMoney),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 
   Future<void> _editBudget(BudgetPeriod period) async {
     final repository = ref.read(repositoryProvider);
@@ -407,33 +466,51 @@ class _DashboardState extends ConsumerState<Dashboard>
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                if (active != null && balancePeriod?.id == active.id)
-                  OutlinedButton.icon(
-                    onPressed: () => _add(ledger, kind: EntryKind.topUp),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Top up'),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () => _add(ledger, kind: EntryKind.savings),
-                  icon: const Icon(
-                    Icons.savings_outlined,
-                    color: ExpenseColors.savings,
-                  ),
-                  label: Text('Savings · ${money(saved)} total'),
+            ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                dragDevices: {
+                  ...ScrollConfiguration.of(context).dragDevices,
+                  PointerDeviceKind.mouse,
+                },
+              ),
+              child: SingleChildScrollView(
+                key: const ValueKey('budget-actions'),
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    if (active != null && balancePeriod?.id == active.id)
+                      OutlinedButton.icon(
+                        onPressed: () => _add(ledger, kind: EntryKind.topUp),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Top up'),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: () => _add(ledger, kind: EntryKind.savings),
+                      icon: const Icon(
+                        Icons.savings_outlined,
+                        color: ExpenseColors.savings,
+                      ),
+                      label: Text('Savings · ${money(saved)} total'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: balancePeriod == null
+                          ? null
+                          : () => _showFixedCosts(balancePeriod),
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: const Text('Fixed costs'),
+                    ),
+                    if (balancePeriod != null)
+                      OutlinedButton.icon(
+                        onPressed: deletingBudget
+                            ? null
+                            : () => _deleteBudget(balancePeriod),
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Delete budget'),
+                      ),
+                  ],
                 ),
-                if (balancePeriod != null)
-                  OutlinedButton.icon(
-                    onPressed: deletingBudget
-                        ? null
-                        : () => _deleteBudget(balancePeriod),
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete budget'),
-                  ),
-              ],
+              ),
             ),
             const SizedBox(height: ExpenseSpace.section),
             if (ledger.periods.length > 1 ||
@@ -470,18 +547,6 @@ class _DashboardState extends ConsumerState<Dashboard>
                 (selected != balanceDay || period?.id != balancePeriod?.id))
               Text(
                 '${DateFormat.MMMd().format(selected)} · ${money(dateBudget.remaining)} daily remaining · ${money(dateBudget.pool)} spendable',
-              ),
-            if (period != null && period.fixedCosts.isNotEmpty)
-              ExpansionTile(
-                title: const Text('Fixed costs'),
-                expansionAnimationStyle: ExpenseMotion.expansion(context),
-                children: [
-                  for (final cost in period.fixedCosts)
-                    ListTile(
-                      title: Text(cost.label),
-                      trailing: Text(money(cost.amount)),
-                    ),
-                ],
               ),
             Row(
               children: [
