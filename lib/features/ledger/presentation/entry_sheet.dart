@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import 'ledger_providers.dart';
 import '../../../design/expense_theme.dart';
+import '../../../design/expense_motion.dart';
 import '../domain/ledger.dart';
 import 'screens.dart';
 import 'balance_card.dart';
@@ -122,6 +123,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
     var name = '';
     final result = await showDialog<String>(
       context: context,
+      animationStyle: ExpenseMotion.overlay(context),
       builder: (context) => AlertDialog(
         title: const Text('New expense tag'),
         content: TextField(
@@ -160,9 +162,11 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
   }
 
   Future<void> _pickTime() async {
-    final value = await showTimePicker(
+    final value = await showDialog<TimeOfDay>(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(timestamp),
+      animationStyle: ExpenseMotion.overlay(context),
+      builder: (_) =>
+          TimePickerDialog(initialTime: TimeOfDay.fromDateTime(timestamp)),
     );
     if (value == null || !mounted) return;
     final candidate = DateTime(
@@ -259,6 +263,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                       children: [
                         for (final tag in tags)
                           ChoiceChip(
+                            chipAnimationStyle: ExpenseMotion.chips(context),
                             label: Text(tag.label),
                             selected:
                                 kind == EntryKind.purchase && tagId == tag.id,
@@ -270,6 +275,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                                   }),
                           ),
                         ChoiceChip(
+                          chipAnimationStyle: ExpenseMotion.chips(context),
                           label: const Text('Savings'),
                           selected: kind == EntryKind.savings,
                           onSelected: saving
@@ -283,6 +289,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                       ],
                     ),
                     ExpansionTile(
+                      expansionAnimationStyle: ExpenseMotion.expansion(context),
                       tilePadding: EdgeInsets.zero,
                       title: const Text('Note and date'),
                       childrenPadding: const EdgeInsets.only(bottom: 8),
@@ -372,17 +379,34 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                           ),
                       ],
                     ),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Text(error!),
+                  AnimatedSize(
+                    alignment: Alignment.topCenter,
+                    duration: ExpenseMotion.duration(
+                      context,
+                      ExpenseMotion.change,
                     ),
+                    curve: ExpenseMotion.ease,
+                    child: error == null
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(error!),
+                            ),
+                          ),
+                  ),
                   const SizedBox(height: 6),
                   FilledButton(
                     onPressed: saving || (parsePaise(amount) ?? 0) <= 0
                         ? null
                         : _save,
-                    child: Text(saving ? 'Saving…' : action),
+                    child: MotionSwap(
+                      child: Text(
+                        saving ? 'Saving…' : action,
+                        key: ValueKey(saving ? 'saving' : action),
+                      ),
+                    ),
                   ),
                 ],
               ),

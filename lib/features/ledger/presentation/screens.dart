@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import 'ledger_providers.dart';
 import '../../../design/expense_theme.dart';
+import '../../../design/expense_motion.dart';
 import '../domain/ledger.dart';
 import 'entry_sheet.dart';
 import 'balance_card.dart';
@@ -93,6 +94,7 @@ class _DashboardState extends ConsumerState<Dashboard>
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      sheetAnimationStyle: ExpenseMotion.overlay(context),
       builder: (_) => EntrySheet(
         tags: ledger.tags,
         date: selected,
@@ -107,6 +109,7 @@ class _DashboardState extends ConsumerState<Dashboard>
   Future<void> _deleteBudget(BudgetPeriod period) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: ExpenseMotion.overlay(context),
       builder: (context) => AlertDialog(
         title: const Text('Delete budget?'),
         content: Text(
@@ -323,22 +326,38 @@ class _DashboardState extends ConsumerState<Dashboard>
                     ),
                   ] else ...[
                     const SizedBox(height: 8),
-                    BalanceAmount(
-                      money(budget.remaining),
-                      color: budget.remaining < 0 ? color : null,
-                      semanticsLabel: budget.remaining < 0
-                          ? '${money(-budget.remaining)} over'
-                          : null,
+                    MotionSwap(
+                      child: BalanceAmount(
+                        money(budget.remaining),
+                        key: ValueKey(budget.remaining),
+                        color: budget.remaining < 0 ? color : null,
+                        semanticsLabel: budget.remaining < 0
+                            ? '${money(-budget.remaining)} over'
+                            : null,
+                      ),
                     ),
                     const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      value: budget.opening > 0
-                          ? (budget.remaining / budget.opening).clamp(0.0, 1.0)
-                          : 0,
-                      borderRadius: BorderRadius.circular(8),
-                      color: color,
-                      backgroundColor: ExpenseColors.track,
-                      semanticsLabel: 'Share of the daily budget remaining',
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(
+                        end: budget.opening > 0
+                            ? (budget.remaining / budget.opening).clamp(
+                                0.0,
+                                1.0,
+                              )
+                            : 0,
+                      ),
+                      duration: ExpenseMotion.duration(
+                        context,
+                        ExpenseMotion.change,
+                      ),
+                      curve: ExpenseMotion.ease,
+                      builder: (context, value, _) => LinearProgressIndicator(
+                        value: value,
+                        borderRadius: BorderRadius.circular(8),
+                        color: color,
+                        backgroundColor: ExpenseColors.track,
+                        semanticsLabel: 'Share of the daily budget remaining',
+                      ),
                     ),
                     if (dailySpending.any((total) => total > 0)) ...[
                       const SizedBox(height: 14),
@@ -461,6 +480,7 @@ class _DashboardState extends ConsumerState<Dashboard>
             if (period != null && period.fixedCosts.isNotEmpty)
               ExpansionTile(
                 title: const Text('Fixed costs'),
+                expansionAnimationStyle: ExpenseMotion.expansion(context),
                 children: [
                   for (final cost in period.fixedCosts)
                     ListTile(
@@ -611,6 +631,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                           Padding(
                             padding: const EdgeInsets.only(left: 6),
                             child: ChoiceChip(
+                              chipAnimationStyle: ExpenseMotion.chips(context),
                               label: Text(
                                 day == today
                                     ? 'Today'
@@ -638,11 +659,17 @@ class _DashboardState extends ConsumerState<Dashboard>
                 onPressed: () => setState(() => tag = null),
                 child: Text('Filtered · ${money(filteredTotal)} · Clear'),
               ),
-            if (matching.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text('No entries for this date.'),
-              ),
+            AnimatedSize(
+              duration: ExpenseMotion.duration(context, ExpenseMotion.change),
+              curve: ExpenseMotion.ease,
+              alignment: Alignment.topCenter,
+              child: matching.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 20),
+                      child: Text('No entries for this date.'),
+                    )
+                  : const SizedBox.shrink(),
+            ),
             for (final entry in matching)
               ListTile(
                 leading: CircleAvatar(
@@ -704,11 +731,14 @@ class _DashboardState extends ConsumerState<Dashboard>
 
 Future<DateTime?> chooseDate(BuildContext context, DateTime selected) {
   final now = DateTime.now();
-  return showDatePicker(
+  return showDialog<DateTime>(
     context: context,
-    initialDate: selected,
-    firstDate: DateTime(1900),
-    lastDate: now,
+    animationStyle: ExpenseMotion.overlay(context),
+    builder: (_) => DatePickerDialog(
+      initialDate: selected,
+      firstDate: DateTime(1900),
+      lastDate: now,
+    ),
   );
 }
 
@@ -723,6 +753,7 @@ class _Panel extends StatelessWidget {
     final radius = BorderRadius.circular(ExpenseSpace.radius);
     return Material(
       color: color ?? Theme.of(context).colorScheme.surface,
+      animationDuration: ExpenseMotion.duration(context, ExpenseMotion.change),
       borderRadius: radius,
       child: InkWell(
         onTap: onTap,
@@ -831,47 +862,60 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                   prefixText: '₹ ',
                 ),
               ),
-              for (final (name, amount) in bills)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: name,
-                          decoration: const InputDecoration(
-                            labelText: 'Fixed cost',
-                          ),
+              AnimatedSize(
+                alignment: Alignment.topCenter,
+                duration: ExpenseMotion.duration(context, ExpenseMotion.change),
+                curve: ExpenseMotion.ease,
+                child: Column(
+                  children: [
+                    for (final (name, amount) in bills)
+                      Padding(
+                        key: ObjectKey(name),
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: name,
+                                decoration: const InputDecoration(
+                                  labelText: 'Fixed cost',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: amount,
+                                onChanged: (_) => setState(() {}),
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Amount',
+                                  prefixText: '₹ ',
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove fixed cost',
+                              icon: const Icon(Icons.close),
+                              onPressed: () {
+                                setState(() => bills.remove((name, amount)));
+                                WidgetsBinding.instance.addPostFrameCallback((
+                                  _,
+                                ) {
+                                  name.dispose();
+                                  amount.dispose();
+                                });
+                              },
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: amount,
-                          onChanged: (_) => setState(() {}),
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Amount',
-                            prefixText: '₹ ',
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Remove fixed cost',
-                        icon: const Icon(Icons.close),
-                        onPressed: () {
-                          setState(() => bills.remove((name, amount)));
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            name.dispose();
-                            amount.dispose();
-                          });
-                        },
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
+              ),
               TextButton.icon(
                 onPressed: () => setState(
                   () => bills.add((
@@ -883,8 +927,17 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                 label: const Text('Add fixed cost'),
               ),
 
-              if (error != null)
-                Padding(padding: const EdgeInsets.all(12), child: Text(error!)),
+              AnimatedSize(
+                alignment: Alignment.topCenter,
+                duration: ExpenseMotion.duration(context, ExpenseMotion.change),
+                curve: ExpenseMotion.ease,
+                child: error == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Semantics(liveRegion: true, child: Text(error!)),
+                      ),
+              ),
               const SizedBox(height: ExpenseSpace.section),
               FilledButton(
                 onPressed: saving ? null : _save,
