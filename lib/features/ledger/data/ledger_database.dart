@@ -117,17 +117,19 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
       );
 
   Future<List<BudgetPeriod>> _loadPeriods() async {
-    final costs = await select(bills).get();
+    final costsByPeriod = <int, List<FixedCost>>{};
+    for (final cost in await select(bills).get()) {
+      (costsByPeriod[cost.periodId] ??= []).add(
+        FixedCost(cost.label, cost.amount),
+      );
+    }
     return (await select(periods).get())
         .map(
           (row) => BudgetPeriod(
             row.id,
             DateTime.parse(row.start),
             row.allowance,
-            costs
-                .where((cost) => cost.periodId == row.id)
-                .map((cost) => FixedCost(cost.label, cost.amount))
-                .toList(),
+            costsByPeriod[row.id] ?? const [],
             name: row.name,
             durationDays: row.durationDays,
           ),
@@ -242,39 +244,65 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
   Future<void> saveEntry(LedgerEntry entry, DateTime now) =>
       transaction(() async {
         entry.validate(now);
-        final snapshot = Ledger(await _loadPeriods(), const [], const []);
         final prior = await (select(
           records,
         )..where((r) => r.id.equals(entry.id))).getSingleOrNull();
         final oldPeriodId = prior?.periodId;
-        final previous = snapshot.periods
-            .where((period) => period.id == oldPeriodId)
-            .firstOrNull;
         final int? periodId;
         if (entry.kind == EntryKind.topUp) {
-          periodId = oldPeriodId ?? snapshot.periodFor(now)?.id;
+          periodId = oldPeriodId ?? await _periodIdFor(now);
           if (periodId == null || civilDay(entry.at) != civilDay(now)) {
             throw const FormatException(
               'Start an active budget to add a top-up.',
             );
           }
         } else if (prior == null && entry.periodId != null) {
-          final requested = snapshot.periods
-              .where((period) => period.id == entry.periodId)
-              .firstOrNull;
-          if (requested == null || !requested.covers(entry.at)) {
+          if (!await _periodCovers(entry.periodId!, entry.at)) {
             throw const FormatException(
               'Choose a date within the selected budget.',
             );
           }
-          periodId = requested.id;
+          periodId = entry.periodId;
         } else {
-          periodId = previous != null && previous.covers(entry.at)
-              ? previous.id
-              : snapshot.periodFor(entry.at)?.id;
+          periodId =
+              oldPeriodId != null && await _periodCovers(oldPeriodId, entry.at)
+              ? oldPeriodId
+              : await _periodIdFor(entry.at);
         }
         await into(records).insertOnConflictUpdate(_record(entry, periodId));
       });
+
+  Future<bool> _periodCovers(int id, DateTime date) async {
+    final day = _localDate(date);
+    final period = await (select(
+      periods,
+    )..where((row) => row.id.equals(id))).getSingleOrNull();
+    return period != null &&
+        period.start.compareTo(day) <= 0 &&
+        _periodEndsOnOrAfter(period, civilDay(date));
+  }
+
+  Future<int?> _periodIdFor(DateTime date) async {
+    final day = civilDay(date);
+    final candidates =
+        await (select(periods)
+              ..where((row) => row.start.isSmallerOrEqualValue(_localDate(day)))
+              ..orderBy([
+                (row) => OrderingTerm.desc(row.start),
+                (row) => OrderingTerm.desc(row.id),
+              ]))
+            .get();
+    return candidates
+        .where((row) => _periodEndsOnOrAfter(row, day))
+        .firstOrNull
+        ?.id;
+  }
+
+  bool _periodEndsOnOrAfter(Period period, DateTime day) =>
+      !BudgetPeriod.endDate(
+        DateTime.parse(period.start),
+        period.durationDays,
+      ).isBefore(day);
 
   RecordsCompanion _record(LedgerEntry entry, int? periodId) =>
       RecordsCompanion.insert(
