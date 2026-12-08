@@ -469,7 +469,7 @@ class _DashboardState extends ConsumerState<Dashboard>
             LayoutBuilder(
               builder: (context, constraints) {
                 const gap = 8.0;
-                const fixedCostsPeek = 42.0;
+                const fixedCostsPeek = 56.0;
                 final canTopUp =
                     active != null && balancePeriod?.id == active.id;
                 final width = constraints.maxWidth;
@@ -521,7 +521,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                               color: ExpenseColors.savings,
                             ),
                             label: Text(
-                              'Savings · ${money(saved)} total',
+                              'Savings · ${money(saved)}',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),

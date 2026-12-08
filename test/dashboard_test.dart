@@ -82,11 +82,8 @@ void main() {
       buttonBounds('Top up').left,
       greaterThanOrEqualTo(actionViewport.left),
     );
-    expect(
-      buttonBounds('Savings · ₹0 total').right,
-      lessThan(fixedCostsBounds.left),
-    );
-    expect(actionViewport.right - fixedCostsBounds.left, closeTo(42, 1));
+    expect(buttonBounds('Savings · ₹0').right, lessThan(fixedCostsBounds.left));
+    expect(actionViewport.right - fixedCostsBounds.left, closeTo(56, 1));
     expect(fixedCostsBounds.right, greaterThan(actionViewport.right));
     final foodCard = find
         .ancestor(of: find.text('Food'), matching: find.byType(InkWell))
@@ -152,7 +149,7 @@ void main() {
 
     final actionStrip = find.byKey(const ValueKey('budget-actions'));
     final fixedCosts = find.text('Fixed costs');
-    final savings = find.text('Savings · ₹0 total');
+    final savings = find.text('Savings · ₹0');
     expect(
       tester.getTopLeft(savings).dx,
       lessThan(tester.getTopLeft(fixedCosts).dx),
