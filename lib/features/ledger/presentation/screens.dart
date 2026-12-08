@@ -294,7 +294,6 @@ class _DashboardState extends ConsumerState<Dashboard>
         : period;
     final matching = <LedgerEntry>[];
     final totalsByTag = <int, int>{};
-    final dailySpending = List<int>.filled(7, 0);
     var dailyTotal = 0;
     var filteredTotal = 0;
     var saved = 0;
@@ -315,14 +314,7 @@ class _DashboardState extends ConsumerState<Dashboard>
               : entry.periodId == period.id)) {
         totalsByTag[tagId] = (totalsByTag[tagId] ?? 0) + entry.amount;
       }
-      if (entry.kind != EntryKind.purchase ||
-          entry.periodId != balancePeriod?.id) {
-        continue;
-      }
-      final age = balanceDay.difference(entryDay).inDays;
-      if (age >= 0 && age < 7) dailySpending[6 - age] += entry.amount;
     }
-    final highestDailySpend = dailySpending.reduce((a, b) => a > b ? a : b);
     final color = budget == null || budget.remaining > budget.opening ~/ 4
         ? ExpenseColors.ink
         : budget.remaining < 0
@@ -394,43 +386,6 @@ class _DashboardState extends ConsumerState<Dashboard>
                       backgroundColor: ExpenseColors.track,
                       semanticsLabel: 'Share of the daily budget remaining',
                     ),
-                    if (highestDailySpend > 0) ...[
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Daily spending · last 7 days',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ),
-                          for (var index = 0; index < 7; index++)
-                            Tooltip(
-                              message:
-                                  '${DateFormat.MMMd().format(balanceDay.subtract(Duration(days: 6 - index)))} · ${money(dailySpending[index])}',
-                              child: SizedBox(
-                                width: 13,
-                                height: 28,
-                                child: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: Container(
-                                    width: 8,
-                                    height:
-                                        2 +
-                                        26 *
-                                            dailySpending[index] /
-                                            highestDailySpend,
-                                    decoration: BoxDecoration(
-                                      color: ExpenseColors.ink,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
                     const SizedBox(height: ExpenseSpace.section),
                     Wrap(
                       spacing: 20,
