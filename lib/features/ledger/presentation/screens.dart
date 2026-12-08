@@ -56,9 +56,22 @@ class _DashboardState extends ConsumerState<Dashboard>
   DateTime today = civilDay(DateTime.now());
   DateTime selected = civilDay(DateTime.now());
   Timer? midnight;
+  Timer? undoTimer;
   final _categoryFilter = ValueNotifier<int?>(null);
   int? lastTag;
   int? historyPeriod;
+  int? lookupId;
+  final undoEntries = <LedgerEntry>[];
+  BudgetPeriod? lookup(Ledger ledger) {
+    if (lookupId == -1) return null;
+    return ledger.periods
+            .where(
+              (p) => p.id == (lookupId ?? historyPeriod) && p.covers(selected),
+            )
+            .firstOrNull ??
+        ledger.periodFor(selected);
+  }
+
   bool deletingBudget = false;
 
   @override
@@ -79,7 +92,20 @@ class _DashboardState extends ConsumerState<Dashboard>
     final current = civilDay(DateTime.now());
     if (current != today) {
       setState(() {
-        if (selected == today) selected = current;
+        if (selected == today) {
+          selected = current;
+          final period = ref
+              .read(ledgerProvider)
+              .asData
+              ?.value
+              .periods
+              .where((p) => p.id == historyPeriod)
+              .firstOrNull;
+          if (period != null && !period.covers(current)) {
+            historyPeriod = null;
+            lookupId = null;
+          }
+        }
         today = current;
       });
     }
@@ -95,6 +121,7 @@ class _DashboardState extends ConsumerState<Dashboard>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     midnight?.cancel();
+    undoTimer?.cancel();
     _categoryFilter.dispose();
     super.dispose();
   }
@@ -104,11 +131,14 @@ class _DashboardState extends ConsumerState<Dashboard>
     LedgerEntry? entry,
     EntryKind? kind,
   }) async {
-    final selectedBudget = entry == null && kind != EntryKind.topUp
+    final selectedBudget = entry != null
+        ? ledger.periods.where((p) => p.id == entry.periodId).firstOrNull
+        : (kind == EntryKind.savingsReturn || kind == EntryKind.topUp)
         ? ledger.periods
-              .where((period) => period.id == historyPeriod)
-              .firstOrNull
-        : null;
+                  .where((p) => p.id == historyPeriod && p.covers(today))
+                  .firstOrNull ??
+              ledger.periodFor(today)
+        : lookup(ledger);
     final usedTag = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
@@ -117,6 +147,7 @@ class _DashboardState extends ConsumerState<Dashboard>
       builder: (_) => KeyboardViewport(
         child: EntrySheet(
           tags: ledger.tags,
+          periods: ledger.periods,
           date: selected,
           selectedBudget: selectedBudget,
           initialTag:
@@ -221,34 +252,62 @@ class _DashboardState extends ConsumerState<Dashboard>
   }
 
   Future<void> _deleteBudget(BudgetPeriod period) async {
+    final preview = ref.read(ledgerProvider).requireValue.preview(period.id);
     final confirmed = await showDialog<bool>(
       context: context,
       animationStyle: ExpenseMotion.overlay(context),
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Delete budget?'),
         content: Text(
           'Delete “${_budgetTitle(period)}” from ${_fullDateFormat.format(period.start)} '
           'to ${_fullDateFormat.format(period.end)}? This permanently '
-          'deletes its expenses, Savings transfers, top-ups and fixed costs.',
+          '''deletes its expenses, top-ups and fixed costs. Wallet history is retained.
+
+Contributions ${money(preview.contributions)}
+Returned here ${money(preview.returns)}
+Net contribution ${money(preview.net)}
+Current wallet ${money(preview.balance)}
+Keep Savings → ${money(preview.balance)}
+Remove Savings → ${money(preview.balance - preview.deduction)}
+${preview.net > preview.balance
+              ? 'Insufficient Savings. Reset removes the entire pooled balance.'
+              : preview.deduction > 0
+              ? 'Removal can use funds contributed by other budgets.'
+              : ''}''',
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete budget'),
+            child: Text(
+              preview.net == 0 ? 'Delete budget' : 'Delete · keep Savings',
+            ),
           ),
+          if (preview.net > 0)
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(
+                preview.net > preview.balance
+                    ? 'Delete · reset to zero'
+                    : 'Delete · remove Savings',
+              ),
+            ),
         ],
       ),
     );
-    if (!mounted || confirmed != true) return;
+    if (!mounted || confirmed == null) return;
     setState(() => deletingBudget = true);
     try {
-      await ref.read(repositoryProvider).deletePeriod(period.id);
+      await ref
+          .read(repositoryProvider)
+          .deletePeriod(period.id, preview: preview, removeSavings: !confirmed);
       if (!mounted) return;
       setState(() {
+        undoEntries.removeWhere((e) => e.periodId == period.id);
         if (historyPeriod == period.id || historyPeriod == null) {
           historyPeriod = null;
           selected = today;
@@ -268,24 +327,126 @@ class _DashboardState extends ConsumerState<Dashboard>
     try {
       await repository.deleteEntry(entry.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Entry deleted'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () async {
-              try {
-                await repository.restoreEntry(entry);
-              } catch (error) {
-                if (mounted) showFailure(context, error);
-              }
-            },
-          ),
-        ),
-      );
+      setState(() => undoEntries.add(entry));
+      undoTimer?.cancel();
+      undoTimer = Timer(const Duration(seconds: 10), () {
+        if (mounted) setState(undoEntries.clear);
+      });
     } catch (error) {
       if (mounted) showFailure(context, error);
     }
+  }
+
+  Future<void> _undo() async {
+    final entry = undoEntries.last;
+    try {
+      await ref.read(repositoryProvider).restoreEntry(entry);
+      if (mounted) setState(() => undoEntries.remove(entry));
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    }
+  }
+
+  Future<void> _manage(Ledger ledger) async {
+    final id = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Manage budgets'),
+        children: [
+          for (final p in ledger.periods.reversed)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, p.id),
+              child: Text(
+                '${_budgetTitle(p)} · ${p.covers(today)
+                    ? "Active"
+                    : p.end.isBefore(today)
+                    ? "Ended"
+                    : "Upcoming"}',
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || id == null) return;
+    final p = ledger.periods.firstWhere((p) => p.id == id);
+    if (civilDay(p.start).isAfter(today)) {
+      final action = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(_budgetTitle(p)),
+          children: [
+            ListTile(
+              title: Text('Starts ${_fullDateFormat.format(p.start)}'),
+              subtitle: Text(
+                'Opening allowance ${money(DailyBudget.calculate(p, p.start, const []).opening)}',
+              ),
+            ),
+            for (final action in ['Edit budget', 'Delete budget'])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, action),
+                child: Text(action),
+              ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (action == 'Edit budget') await _editBudget(p);
+      if (action == 'Delete budget') await _deleteBudget(p);
+    } else {
+      setState(() {
+        historyPeriod = id;
+        lookupId = id;
+        selected = p.end.isBefore(today) ? p.end : today;
+      });
+    }
+  }
+
+  Future<void> _wallet(Ledger ledger) async {
+    final movements = ledger.entries
+        .where((e) => e.kind.walletChange(1) != 0)
+        .toList();
+    final names = {for (final p in ledger.periods) p.id: _budgetTitle(p)};
+    final actions = [
+      EntryKind.savings,
+      if (ledger.periodFor(today) != null) EntryKind.savingsReturn,
+      EntryKind.withdrawal,
+    ];
+    final action = await showDialog<EntryKind>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Savings · ${money(ledger.totalSaved)}'),
+        content: SizedBox(
+          width: 400,
+          height: 340,
+          child: ListView.builder(
+            itemCount: actions.length + movements.length,
+            itemBuilder: (context, index) {
+              if (index < actions.length) {
+                final kind = actions[index];
+                return ListTile(
+                  onTap: () => Navigator.pop(ctx, kind),
+                  title: Text(switch (kind) {
+                    EntryKind.savings => 'Contribute',
+                    EntryKind.savingsReturn => 'Return to budget',
+                    _ => 'Withdraw Savings',
+                  }),
+                );
+              }
+              final e = movements[index - actions.length];
+              final name = e.formerPeriodName == null
+                  ? names[e.periodId] ?? 'Wallet'
+                  : '${e.formerPeriodName} (deleted)';
+              return ListTile(
+                title: Text(_entryLabel(e, ledger)),
+                subtitle: Text('${_fullDateFormat.format(e.at)} · $name'),
+                trailing: Text(money(e.kind.walletChange(e.amount))),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    if (action != null && mounted) await _add(ledger, kind: action);
   }
 
   @override
@@ -316,6 +477,12 @@ class _DashboardState extends ConsumerState<Dashboard>
           ],
         ),
         actions: [
+          if (ledger != null)
+            IconButton(
+              tooltip: 'Manage budgets',
+              icon: const Icon(Icons.folder_open),
+              onPressed: () => _manage(ledger),
+            ),
           IconButton(
             tooltip: 'Start a budget',
             onPressed: () => context.push('/setup'),
@@ -362,19 +529,36 @@ class _DashboardState extends ConsumerState<Dashboard>
             balanceDay,
             ledger.entriesFor(balancePeriod.id),
           );
-    final period = chosenPeriod ?? ledger.periodFor(selected);
-    final dateBudget = period != null && period.covers(selected)
-        ? (period.id == balancePeriod?.id && selected == balanceDay
+    final period = lookup(ledger);
+    final dateBudget = period == null
+        ? null
+        : (period.id == balancePeriod?.id && selected == balanceDay
               ? budget
               : DailyBudget.calculate(
                   period,
                   selected,
                   ledger.entriesFor(period.id),
-                ))
-        : null;
-    final lookupPeriod = dateBudget == null
-        ? ledger.periodFor(selected)
-        : period;
+                ));
+    final spendable =
+        (budget?.pool ?? 0) -
+        (balancePeriod != null && balanceDay != today
+            ? ledger.settledAfterEnd(balancePeriod)
+            : 0);
+    final lookupPeriod = period;
+    ({int id, String name, DateTime day, int amount})? oldest;
+    for (final p in ledger.periods) {
+      final pending = ledger.surplus(p, today);
+      if (pending != null &&
+          (oldest == null || pending.day.isBefore(oldest.day))) {
+        oldest = (
+          id: p.id,
+          name: _budgetTitle(p),
+          day: pending.day,
+          amount: pending.amount,
+        );
+      }
+    }
+    final offer = oldest;
     final dayEntries = ledger.entriesOn(selected, lookupPeriod?.id);
     final totalsByTag = period == null
         ? ledger.tagTotalsOn(selected)
@@ -446,7 +630,15 @@ class _DashboardState extends ConsumerState<Dashboard>
                 spacing: 20,
                 runSpacing: 8,
                 children: [
-                  Text('${money(budget.pool)} spendable'),
+                  Text(
+                    spendable < 0
+                        ? '₹0 spendable · ${money(-spendable)} short'
+                        : '${money(spendable)} spendable',
+                  ),
+                  if (budget.remaining < 0 && budget.nextDay != null)
+                    Text(
+                      '${money(budget.nextDay!.clamp(0, budget.pool.abs()))} tomorrow',
+                    ),
                   Text(
                     balanceDay == today
                         ? '${budget.daysLeft} ${budget.daysLeft == 1 ? 'day' : 'days'} left'
@@ -464,7 +656,7 @@ class _DashboardState extends ConsumerState<Dashboard>
         builder: (context, constraints) {
           const gap = 8.0;
           const fixedCostsPeek = 56.0;
-          final canTopUp = active != null && balancePeriod?.id == active.id;
+          final canTopUp = balancePeriod?.covers(today) == true;
           final width = constraints.maxWidth;
           final compact = canTopUp && width >= 240 && width < 480;
           final topUpWidth = compact ? (width * .30).clamp(88.0, 124.0) : null;
@@ -503,7 +695,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                   SizedBox(
                     width: savingsWidth,
                     child: OutlinedButton.icon(
-                      onPressed: () => _add(ledger, kind: EntryKind.savings),
+                      onPressed: () => _wallet(ledger),
                       style: compactPadding,
                       icon: const Icon(
                         Icons.savings_outlined,
@@ -538,13 +730,16 @@ class _DashboardState extends ConsumerState<Dashboard>
         },
       ),
       const SizedBox(height: ExpenseSpace.section),
-      if (ledger.periods.length > 1 ||
-          (ledger.periods.isNotEmpty && active == null))
+      if (ledger.periods.where((p) => p.covers(today)).isNotEmpty &&
+          ledger.periods.length > 1)
         DropdownButton<int>(
-          value: balancePeriod?.id,
+          value: balancePeriod?.covers(today) == true
+              ? balancePeriod?.id
+              : null,
           hint: const Text('Budget history'),
           isExpanded: true,
           items: ledger.periods.reversed
+              .where((p) => p.covers(today))
               .map(
                 (item) => DropdownMenuItem(
                   value: item.id,
@@ -562,8 +757,39 @@ class _DashboardState extends ConsumerState<Dashboard>
             final chosen = ledger.periods.firstWhere((item) => item.id == id);
             setState(() {
               historyPeriod = id;
+              lookupId = id;
               selected = today.isAfter(chosen.end) ? chosen.end : today;
             });
+          },
+        ),
+      if (offer != null)
+        PopupMenuButton<String>(
+          tooltip: 'Review daily surplus',
+          child: ListTile(
+            title: Text('Unused · ${money(offer.amount)}'),
+            subtitle: Text(
+              '${offer.name} · ${_shortDateFormat.format(offer.day)}',
+            ),
+            trailing: const Icon(Icons.more_horiz),
+          ),
+          itemBuilder: (_) => [
+            for (final action in ['Save surplus', 'Keep in budget', 'Keep all'])
+              PopupMenuItem(value: action, child: Text(action)),
+          ],
+          onSelected: (action) async {
+            try {
+              await ref
+                  .read(repositoryProvider)
+                  .settleSurplus(
+                    offer.id,
+                    offer.day,
+                    offer.amount,
+                    save: action == 'Save surplus',
+                    keepAll: action == 'Keep all',
+                  );
+            } catch (e) {
+              if (mounted) showFailure(context, e);
+            }
           },
         ),
       if (dateBudget != null &&
@@ -579,6 +805,29 @@ class _DashboardState extends ConsumerState<Dashboard>
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
+          if (ledger.tags.any(
+            (t) =>
+                !t.archived && t.label != 'Food' && t.label != 'Miscellaneous',
+          ))
+            PopupMenuButton<int>(
+              tooltip: 'Archive category',
+              itemBuilder: (_) => [
+                for (final t in ledger.tags.where(
+                  (t) =>
+                      !t.archived &&
+                      t.label != 'Food' &&
+                      t.label != 'Miscellaneous',
+                ))
+                  PopupMenuItem(value: t.id, child: Text('Archive ${t.label}')),
+              ],
+              onSelected: (id) async {
+                try {
+                  await ref.read(repositoryProvider).archiveTag(id);
+                } catch (e) {
+                  if (mounted) showFailure(context, e);
+                }
+              },
+            ),
           IconButton(
             tooltip: 'Add category',
             onPressed: _addCategory,
@@ -767,6 +1016,26 @@ class _DashboardState extends ConsumerState<Dashboard>
         'Daily spending · ${money(dailyTotal)}',
         style: Theme.of(context).textTheme.titleLarge,
       ),
+      if (undoEntries.isNotEmpty)
+        TextButton(onPressed: _undo, child: const Text('Undo')),
+      if (ledger.periods.where((p) => p.covers(selected)).length > 1 ||
+          ledger.entriesOn(selected, null).isNotEmpty)
+        PopupMenuButton<int>(
+          tooltip: 'History destination',
+          onSelected: (id) => setState(() => lookupId = id),
+          itemBuilder: (_) => [
+            for (final p in ledger.periods.where((p) => p.covers(selected)))
+              PopupMenuItem(value: p.id, child: Text(_budgetTitle(p))),
+            const PopupMenuItem(value: -1, child: Text('Unassigned')),
+          ],
+          child: Text(
+            ledger.periods
+                    .where((p) => p.id == lookupPeriodId)
+                    .map(_budgetTitle)
+                    .firstOrNull ??
+                'Unassigned',
+          ),
+        ),
       if (tag != null)
         TextButton(
           onPressed: () => _categoryFilter.value = null,
@@ -783,6 +1052,11 @@ class _DashboardState extends ConsumerState<Dashboard>
       itemBuilder: (context, index) {
         final entry = matching[index];
         final label = _entryLabel(entry, ledger);
+        final editable =
+            (entry.kind == EntryKind.purchase ||
+                entry.kind == EntryKind.savings) &&
+            entry.formerPeriodName == null &&
+            !entry.id.startsWith("surplus:");
         return ListTile(
           key: ValueKey(entry.id),
           leading: CircleAvatar(
@@ -801,22 +1075,21 @@ class _DashboardState extends ConsumerState<Dashboard>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(money(entry.amount), style: tabularMoney),
-              PopupMenuButton<String>(
-                tooltip: 'Entry actions',
-                onSelected: (selection) => selection == 'edit'
-                    ? _add(ledger, entry: entry)
-                    : _remove(entry),
-                itemBuilder: (_) => [
-                  if (entry.kind != EntryKind.topUp)
-                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  const PopupMenuItem(value: 'delete', child: Text('Delete')),
-                ],
-              ),
+              if (editable || entry.kind == EntryKind.topUp)
+                PopupMenuButton<String>(
+                  tooltip: 'Entry actions',
+                  onSelected: (selection) => selection == 'edit'
+                      ? _add(ledger, entry: entry)
+                      : _remove(entry),
+                  itemBuilder: (_) => [
+                    if (entry.kind != EntryKind.topUp)
+                      const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
             ],
           ),
-          onTap: entry.kind == EntryKind.topUp
-              ? null
-              : () => _add(ledger, entry: entry),
+          onTap: !editable ? null : () => _add(ledger, entry: entry),
         );
       },
     );
@@ -848,6 +1121,9 @@ class _DashboardState extends ConsumerState<Dashboard>
     EntryKind.purchase => ledger.tagLabel(entry.tagId) ?? 'Expense',
     EntryKind.savings => 'Savings transfer',
     EntryKind.topUp => 'Top-up',
+    EntryKind.savingsReturn => 'Returned to budget',
+    EntryKind.withdrawal => 'Savings withdrawal',
+    EntryKind.walletAdjustment => 'Budget deletion adjustment',
   };
 }
 
@@ -922,6 +1198,7 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
   final operationId = const Uuid().v4();
   bool saving = false;
   bool validateDuration = false;
+  DateTime start = civilDay(DateTime.now());
   String? error;
 
   @override
@@ -937,8 +1214,7 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
   }
 
   Future<void> _save() async {
-    final now = DateTime.now();
-    final days = parseBudgetDuration(duration.text, now);
+    final days = parseBudgetDuration(duration.text, start);
     setState(() {
       validateDuration = true;
       saving = days != null;
@@ -951,7 +1227,7 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
           .startPeriod(
             operationId: operationId,
             name: budgetName.text,
-            now: now,
+            now: start,
             durationDays: days,
             allowance: parsePaise(allowance.text) ?? 0,
             fixedCosts: [
@@ -974,7 +1250,6 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
 
   @override
   Widget build(BuildContext context) {
-    final start = civilDay(DateTime.now());
     final days = parseBudgetDuration(duration.text, start);
     final pool =
         (parsePaise(allowance.text) ?? 0) -
@@ -1028,6 +1303,21 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                 ),
               ),
               const SizedBox(height: ExpenseSpace.gap),
+              ListTile(
+                title: const Text('Start date'),
+                subtitle: Text(_fullDateFormat.format(start)),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: start,
+                    firstDate: DateTime(1900),
+                    lastDate: DateTime(9999, 12, 31),
+                  );
+                  if (picked != null && mounted) {
+                    setState(() => start = civilDay(picked));
+                  }
+                },
+              ),
               BudgetDurationField(
                 controller: duration,
                 start: start,
@@ -1044,6 +1334,8 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                       Expanded(
                         child: TextField(
                           controller: name,
+                          enabled:
+                              !saving && (parsePaise(allowance.text) ?? 0) > 0,
                           decoration: const InputDecoration(
                             labelText: 'Fixed cost',
                           ),
@@ -1053,6 +1345,8 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                       Expanded(
                         child: TextField(
                           controller: amount,
+                          enabled:
+                              !saving && (parsePaise(allowance.text) ?? 0) > 0,
                           onChanged: (_) => setState(() {}),
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
@@ -1078,12 +1372,16 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                   ),
                 ),
               TextButton.icon(
-                onPressed: () => setState(
-                  () => bills.add((
-                    TextEditingController(text: bills.isEmpty ? 'Rent' : ''),
-                    TextEditingController(),
-                  )),
-                ),
+                onPressed: saving || (parsePaise(allowance.text) ?? 0) <= 0
+                    ? null
+                    : () => setState(
+                        () => bills.add((
+                          TextEditingController(
+                            text: bills.isEmpty ? 'Rent' : '',
+                          ),
+                          TextEditingController(),
+                        )),
+                      ),
                 icon: const Icon(Icons.add),
                 label: const Text('Add fixed cost'),
               ),

@@ -138,7 +138,7 @@ void main() {
     expect(find.text('₹125'), findsOneWidget);
     expect(find.text('20 days left'), findsOneWidget);
     expect(find.text('Daily spending · ₹25'), findsOneWidget);
-    expect(find.text('Top up'), findsNothing);
+    expect(find.text('Top up'), findsOneWidget);
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '1'));
@@ -150,7 +150,10 @@ void main() {
     expect(find.text('₹115'), findsOneWidget);
     expect(find.text('Daily spending · ₹35'), findsOneWidget);
 
-    await switchBudget('October allowance');
+    await tester.tap(find.byTooltip('Manage budgets'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('October allowance · Ended'));
+    await tester.pumpAndSettle();
     expect(find.text('₹900'), findsOneWidget);
     expect(find.text('Period ended'), findsOneWidget);
     await switchBudget('Current allowance');
@@ -200,6 +203,7 @@ void main() {
       );
       expect(tester.widget<EditableText>(noteInput).focusNode.hasFocus, isTrue);
       expect(find.text('Keyboard draft'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '1'), findsNothing);
     }
     tester.view.resetViewInsets();
     await tester.enterText(note, '');

@@ -51,6 +51,17 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _surplusFromMeta = const VerificationMeta(
+    'surplusFrom',
+  );
+  @override
+  late final GeneratedColumn<String> surplusFrom = GeneratedColumn<String>(
+    'surplus_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _allowanceMeta = const VerificationMeta(
     'allowance',
   );
@@ -80,6 +91,7 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     operationId,
     start,
     name,
+    surplusFrom,
     allowance,
     durationDays,
   ];
@@ -121,6 +133,15 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
       context.handle(
         _nameMeta,
         name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('surplus_from')) {
+      context.handle(
+        _surplusFromMeta,
+        surplusFrom.isAcceptableOrUnknown(
+          data['surplus_from']!,
+          _surplusFromMeta,
+        ),
       );
     }
     if (data.containsKey('allowance')) {
@@ -165,6 +186,10 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       ),
+      surplusFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}surplus_from'],
+      ),
       allowance: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}allowance'],
@@ -187,6 +212,7 @@ class Period extends DataClass implements Insertable<Period> {
   final String operationId;
   final String start;
   final String? name;
+  final String? surplusFrom;
   final int allowance;
   final int durationDays;
   const Period({
@@ -194,6 +220,7 @@ class Period extends DataClass implements Insertable<Period> {
     required this.operationId,
     required this.start,
     this.name,
+    this.surplusFrom,
     required this.allowance,
     required this.durationDays,
   });
@@ -206,6 +233,9 @@ class Period extends DataClass implements Insertable<Period> {
     if (!nullToAbsent || name != null) {
       map['name'] = Variable<String>(name);
     }
+    if (!nullToAbsent || surplusFrom != null) {
+      map['surplus_from'] = Variable<String>(surplusFrom);
+    }
     map['allowance'] = Variable<int>(allowance);
     map['duration_days'] = Variable<int>(durationDays);
     return map;
@@ -217,6 +247,9 @@ class Period extends DataClass implements Insertable<Period> {
       operationId: Value(operationId),
       start: Value(start),
       name: name == null && nullToAbsent ? const Value.absent() : Value(name),
+      surplusFrom: surplusFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(surplusFrom),
       allowance: Value(allowance),
       durationDays: Value(durationDays),
     );
@@ -232,6 +265,7 @@ class Period extends DataClass implements Insertable<Period> {
       operationId: serializer.fromJson<String>(json['operationId']),
       start: serializer.fromJson<String>(json['start']),
       name: serializer.fromJson<String?>(json['name']),
+      surplusFrom: serializer.fromJson<String?>(json['surplusFrom']),
       allowance: serializer.fromJson<int>(json['allowance']),
       durationDays: serializer.fromJson<int>(json['durationDays']),
     );
@@ -244,6 +278,7 @@ class Period extends DataClass implements Insertable<Period> {
       'operationId': serializer.toJson<String>(operationId),
       'start': serializer.toJson<String>(start),
       'name': serializer.toJson<String?>(name),
+      'surplusFrom': serializer.toJson<String?>(surplusFrom),
       'allowance': serializer.toJson<int>(allowance),
       'durationDays': serializer.toJson<int>(durationDays),
     };
@@ -254,6 +289,7 @@ class Period extends DataClass implements Insertable<Period> {
     String? operationId,
     String? start,
     Value<String?> name = const Value.absent(),
+    Value<String?> surplusFrom = const Value.absent(),
     int? allowance,
     int? durationDays,
   }) => Period(
@@ -261,6 +297,7 @@ class Period extends DataClass implements Insertable<Period> {
     operationId: operationId ?? this.operationId,
     start: start ?? this.start,
     name: name.present ? name.value : this.name,
+    surplusFrom: surplusFrom.present ? surplusFrom.value : this.surplusFrom,
     allowance: allowance ?? this.allowance,
     durationDays: durationDays ?? this.durationDays,
   );
@@ -272,6 +309,9 @@ class Period extends DataClass implements Insertable<Period> {
           : this.operationId,
       start: data.start.present ? data.start.value : this.start,
       name: data.name.present ? data.name.value : this.name,
+      surplusFrom: data.surplusFrom.present
+          ? data.surplusFrom.value
+          : this.surplusFrom,
       allowance: data.allowance.present ? data.allowance.value : this.allowance,
       durationDays: data.durationDays.present
           ? data.durationDays.value
@@ -286,6 +326,7 @@ class Period extends DataClass implements Insertable<Period> {
           ..write('operationId: $operationId, ')
           ..write('start: $start, ')
           ..write('name: $name, ')
+          ..write('surplusFrom: $surplusFrom, ')
           ..write('allowance: $allowance, ')
           ..write('durationDays: $durationDays')
           ..write(')'))
@@ -293,8 +334,15 @@ class Period extends DataClass implements Insertable<Period> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, operationId, start, name, allowance, durationDays);
+  int get hashCode => Object.hash(
+    id,
+    operationId,
+    start,
+    name,
+    surplusFrom,
+    allowance,
+    durationDays,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -303,6 +351,7 @@ class Period extends DataClass implements Insertable<Period> {
           other.operationId == this.operationId &&
           other.start == this.start &&
           other.name == this.name &&
+          other.surplusFrom == this.surplusFrom &&
           other.allowance == this.allowance &&
           other.durationDays == this.durationDays);
 }
@@ -312,6 +361,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
   final Value<String> operationId;
   final Value<String> start;
   final Value<String?> name;
+  final Value<String?> surplusFrom;
   final Value<int> allowance;
   final Value<int> durationDays;
   const PeriodsCompanion({
@@ -319,6 +369,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     this.operationId = const Value.absent(),
     this.start = const Value.absent(),
     this.name = const Value.absent(),
+    this.surplusFrom = const Value.absent(),
     this.allowance = const Value.absent(),
     this.durationDays = const Value.absent(),
   });
@@ -327,6 +378,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     required String operationId,
     required String start,
     this.name = const Value.absent(),
+    this.surplusFrom = const Value.absent(),
     required int allowance,
     this.durationDays = const Value.absent(),
   }) : operationId = Value(operationId),
@@ -337,6 +389,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Expression<String>? operationId,
     Expression<String>? start,
     Expression<String>? name,
+    Expression<String>? surplusFrom,
     Expression<int>? allowance,
     Expression<int>? durationDays,
   }) {
@@ -345,6 +398,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
       if (operationId != null) 'operation_id': operationId,
       if (start != null) 'start': start,
       if (name != null) 'name': name,
+      if (surplusFrom != null) 'surplus_from': surplusFrom,
       if (allowance != null) 'allowance': allowance,
       if (durationDays != null) 'duration_days': durationDays,
     });
@@ -355,6 +409,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Value<String>? operationId,
     Value<String>? start,
     Value<String?>? name,
+    Value<String?>? surplusFrom,
     Value<int>? allowance,
     Value<int>? durationDays,
   }) {
@@ -363,6 +418,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
       operationId: operationId ?? this.operationId,
       start: start ?? this.start,
       name: name ?? this.name,
+      surplusFrom: surplusFrom ?? this.surplusFrom,
       allowance: allowance ?? this.allowance,
       durationDays: durationDays ?? this.durationDays,
     );
@@ -383,6 +439,9 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     if (name.present) {
       map['name'] = Variable<String>(name.value);
     }
+    if (surplusFrom.present) {
+      map['surplus_from'] = Variable<String>(surplusFrom.value);
+    }
     if (allowance.present) {
       map['allowance'] = Variable<int>(allowance.value);
     }
@@ -399,6 +458,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
           ..write('operationId: $operationId, ')
           ..write('start: $start, ')
           ..write('name: $name, ')
+          ..write('surplusFrom: $surplusFrom, ')
           ..write('allowance: $allowance, ')
           ..write('durationDays: $durationDays')
           ..write(')'))
@@ -704,6 +764,21 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $TagsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _archivedMeta = const VerificationMeta(
+    'archived',
+  );
+  @override
+  late final GeneratedColumn<bool> archived = GeneratedColumn<bool>(
+    'archived',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("archived" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -728,7 +803,7 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
     defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
   @override
-  List<GeneratedColumn> get $columns => [id, label];
+  List<GeneratedColumn> get $columns => [archived, id, label];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -741,6 +816,12 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('archived')) {
+      context.handle(
+        _archivedMeta,
+        archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
@@ -761,6 +842,10 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
   Tag map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return Tag(
+      archived: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}archived'],
+      )!,
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -779,19 +864,25 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
 }
 
 class Tag extends DataClass implements Insertable<Tag> {
+  final bool archived;
   final int id;
   final String label;
-  const Tag({required this.id, required this.label});
+  const Tag({required this.archived, required this.id, required this.label});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['archived'] = Variable<bool>(archived);
     map['id'] = Variable<int>(id);
     map['label'] = Variable<String>(label);
     return map;
   }
 
   TagsCompanion toCompanion(bool nullToAbsent) {
-    return TagsCompanion(id: Value(id), label: Value(label));
+    return TagsCompanion(
+      archived: Value(archived),
+      id: Value(id),
+      label: Value(label),
+    );
   }
 
   factory Tag.fromJson(
@@ -800,6 +891,7 @@ class Tag extends DataClass implements Insertable<Tag> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Tag(
+      archived: serializer.fromJson<bool>(json['archived']),
       id: serializer.fromJson<int>(json['id']),
       label: serializer.fromJson<String>(json['label']),
     );
@@ -808,15 +900,20 @@ class Tag extends DataClass implements Insertable<Tag> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'archived': serializer.toJson<bool>(archived),
       'id': serializer.toJson<int>(id),
       'label': serializer.toJson<String>(label),
     };
   }
 
-  Tag copyWith({int? id, String? label}) =>
-      Tag(id: id ?? this.id, label: label ?? this.label);
+  Tag copyWith({bool? archived, int? id, String? label}) => Tag(
+    archived: archived ?? this.archived,
+    id: id ?? this.id,
+    label: label ?? this.label,
+  );
   Tag copyWithCompanion(TagsCompanion data) {
     return Tag(
+      archived: data.archived.present ? data.archived.value : this.archived,
       id: data.id.present ? data.id.value : this.id,
       label: data.label.present ? data.label.value : this.label,
     );
@@ -825,6 +922,7 @@ class Tag extends DataClass implements Insertable<Tag> {
   @override
   String toString() {
     return (StringBuffer('Tag(')
+          ..write('archived: $archived, ')
           ..write('id: $id, ')
           ..write('label: $label')
           ..write(')'))
@@ -832,39 +930,60 @@ class Tag extends DataClass implements Insertable<Tag> {
   }
 
   @override
-  int get hashCode => Object.hash(id, label);
+  int get hashCode => Object.hash(archived, id, label);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Tag && other.id == this.id && other.label == this.label);
+      (other is Tag &&
+          other.archived == this.archived &&
+          other.id == this.id &&
+          other.label == this.label);
 }
 
 class TagsCompanion extends UpdateCompanion<Tag> {
+  final Value<bool> archived;
   final Value<int> id;
   final Value<String> label;
   const TagsCompanion({
+    this.archived = const Value.absent(),
     this.id = const Value.absent(),
     this.label = const Value.absent(),
   });
-  TagsCompanion.insert({this.id = const Value.absent(), required String label})
-    : label = Value(label);
+  TagsCompanion.insert({
+    this.archived = const Value.absent(),
+    this.id = const Value.absent(),
+    required String label,
+  }) : label = Value(label);
   static Insertable<Tag> custom({
+    Expression<bool>? archived,
     Expression<int>? id,
     Expression<String>? label,
   }) {
     return RawValuesInsertable({
+      if (archived != null) 'archived': archived,
       if (id != null) 'id': id,
       if (label != null) 'label': label,
     });
   }
 
-  TagsCompanion copyWith({Value<int>? id, Value<String>? label}) {
-    return TagsCompanion(id: id ?? this.id, label: label ?? this.label);
+  TagsCompanion copyWith({
+    Value<bool>? archived,
+    Value<int>? id,
+    Value<String>? label,
+  }) {
+    return TagsCompanion(
+      archived: archived ?? this.archived,
+      id: id ?? this.id,
+      label: label ?? this.label,
+    );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (archived.present) {
+      map['archived'] = Variable<bool>(archived.value);
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -877,6 +996,7 @@ class TagsCompanion extends UpdateCompanion<Tag> {
   @override
   String toString() {
     return (StringBuffer('TagsCompanion(')
+          ..write('archived: $archived, ')
           ..write('id: $id, ')
           ..write('label: $label')
           ..write(')'))
@@ -889,6 +1009,28 @@ class $RecordsTable extends Records with TableInfo<$RecordsTable, Record> {
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   $RecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _formerPeriodIdMeta = const VerificationMeta(
+    'formerPeriodId',
+  );
+  @override
+  late final GeneratedColumn<int> formerPeriodId = GeneratedColumn<int>(
+    'former_period_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _formerPeriodNameMeta = const VerificationMeta(
+    'formerPeriodName',
+  );
+  @override
+  late final GeneratedColumn<String> formerPeriodName = GeneratedColumn<String>(
+    'former_period_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
@@ -964,6 +1106,8 @@ class $RecordsTable extends Records with TableInfo<$RecordsTable, Record> {
   );
   @override
   List<GeneratedColumn> get $columns => [
+    formerPeriodId,
+    formerPeriodName,
     id,
     periodId,
     tagId,
@@ -984,6 +1128,24 @@ class $RecordsTable extends Records with TableInfo<$RecordsTable, Record> {
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
+    if (data.containsKey('former_period_id')) {
+      context.handle(
+        _formerPeriodIdMeta,
+        formerPeriodId.isAcceptableOrUnknown(
+          data['former_period_id']!,
+          _formerPeriodIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('former_period_name')) {
+      context.handle(
+        _formerPeriodNameMeta,
+        formerPeriodName.isAcceptableOrUnknown(
+          data['former_period_name']!,
+          _formerPeriodNameMeta,
+        ),
+      );
+    }
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
@@ -1032,6 +1194,14 @@ class $RecordsTable extends Records with TableInfo<$RecordsTable, Record> {
   Record map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return Record(
+      formerPeriodId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}former_period_id'],
+      ),
+      formerPeriodName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}former_period_name'],
+      ),
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}id'],
@@ -1075,6 +1245,8 @@ class $RecordsTable extends Records with TableInfo<$RecordsTable, Record> {
 }
 
 class Record extends DataClass implements Insertable<Record> {
+  final int? formerPeriodId;
+  final String? formerPeriodName;
   final String id;
   final int? periodId;
   final int? tagId;
@@ -1083,6 +1255,8 @@ class Record extends DataClass implements Insertable<Record> {
   final int amount;
   final String? note;
   const Record({
+    this.formerPeriodId,
+    this.formerPeriodName,
     required this.id,
     this.periodId,
     this.tagId,
@@ -1094,6 +1268,12 @@ class Record extends DataClass implements Insertable<Record> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (!nullToAbsent || formerPeriodId != null) {
+      map['former_period_id'] = Variable<int>(formerPeriodId);
+    }
+    if (!nullToAbsent || formerPeriodName != null) {
+      map['former_period_name'] = Variable<String>(formerPeriodName);
+    }
     map['id'] = Variable<String>(id);
     if (!nullToAbsent || periodId != null) {
       map['period_id'] = Variable<int>(periodId);
@@ -1114,6 +1294,12 @@ class Record extends DataClass implements Insertable<Record> {
 
   RecordsCompanion toCompanion(bool nullToAbsent) {
     return RecordsCompanion(
+      formerPeriodId: formerPeriodId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(formerPeriodId),
+      formerPeriodName: formerPeriodName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(formerPeriodName),
       id: Value(id),
       periodId: periodId == null && nullToAbsent
           ? const Value.absent()
@@ -1134,6 +1320,8 @@ class Record extends DataClass implements Insertable<Record> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return Record(
+      formerPeriodId: serializer.fromJson<int?>(json['formerPeriodId']),
+      formerPeriodName: serializer.fromJson<String?>(json['formerPeriodName']),
       id: serializer.fromJson<String>(json['id']),
       periodId: serializer.fromJson<int?>(json['periodId']),
       tagId: serializer.fromJson<int?>(json['tagId']),
@@ -1149,6 +1337,8 @@ class Record extends DataClass implements Insertable<Record> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'formerPeriodId': serializer.toJson<int?>(formerPeriodId),
+      'formerPeriodName': serializer.toJson<String?>(formerPeriodName),
       'id': serializer.toJson<String>(id),
       'periodId': serializer.toJson<int?>(periodId),
       'tagId': serializer.toJson<int?>(tagId),
@@ -1162,6 +1352,8 @@ class Record extends DataClass implements Insertable<Record> {
   }
 
   Record copyWith({
+    Value<int?> formerPeriodId = const Value.absent(),
+    Value<String?> formerPeriodName = const Value.absent(),
     String? id,
     Value<int?> periodId = const Value.absent(),
     Value<int?> tagId = const Value.absent(),
@@ -1170,6 +1362,12 @@ class Record extends DataClass implements Insertable<Record> {
     int? amount,
     Value<String?> note = const Value.absent(),
   }) => Record(
+    formerPeriodId: formerPeriodId.present
+        ? formerPeriodId.value
+        : this.formerPeriodId,
+    formerPeriodName: formerPeriodName.present
+        ? formerPeriodName.value
+        : this.formerPeriodName,
     id: id ?? this.id,
     periodId: periodId.present ? periodId.value : this.periodId,
     tagId: tagId.present ? tagId.value : this.tagId,
@@ -1180,6 +1378,12 @@ class Record extends DataClass implements Insertable<Record> {
   );
   Record copyWithCompanion(RecordsCompanion data) {
     return Record(
+      formerPeriodId: data.formerPeriodId.present
+          ? data.formerPeriodId.value
+          : this.formerPeriodId,
+      formerPeriodName: data.formerPeriodName.present
+          ? data.formerPeriodName.value
+          : this.formerPeriodName,
       id: data.id.present ? data.id.value : this.id,
       periodId: data.periodId.present ? data.periodId.value : this.periodId,
       tagId: data.tagId.present ? data.tagId.value : this.tagId,
@@ -1193,6 +1397,8 @@ class Record extends DataClass implements Insertable<Record> {
   @override
   String toString() {
     return (StringBuffer('Record(')
+          ..write('formerPeriodId: $formerPeriodId, ')
+          ..write('formerPeriodName: $formerPeriodName, ')
           ..write('id: $id, ')
           ..write('periodId: $periodId, ')
           ..write('tagId: $tagId, ')
@@ -1205,12 +1411,23 @@ class Record extends DataClass implements Insertable<Record> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, periodId, tagId, timestamp, kind, amount, note);
+  int get hashCode => Object.hash(
+    formerPeriodId,
+    formerPeriodName,
+    id,
+    periodId,
+    tagId,
+    timestamp,
+    kind,
+    amount,
+    note,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Record &&
+          other.formerPeriodId == this.formerPeriodId &&
+          other.formerPeriodName == this.formerPeriodName &&
           other.id == this.id &&
           other.periodId == this.periodId &&
           other.tagId == this.tagId &&
@@ -1221,6 +1438,8 @@ class Record extends DataClass implements Insertable<Record> {
 }
 
 class RecordsCompanion extends UpdateCompanion<Record> {
+  final Value<int?> formerPeriodId;
+  final Value<String?> formerPeriodName;
   final Value<String> id;
   final Value<int?> periodId;
   final Value<int?> tagId;
@@ -1230,6 +1449,8 @@ class RecordsCompanion extends UpdateCompanion<Record> {
   final Value<String?> note;
   final Value<int> rowid;
   const RecordsCompanion({
+    this.formerPeriodId = const Value.absent(),
+    this.formerPeriodName = const Value.absent(),
     this.id = const Value.absent(),
     this.periodId = const Value.absent(),
     this.tagId = const Value.absent(),
@@ -1240,6 +1461,8 @@ class RecordsCompanion extends UpdateCompanion<Record> {
     this.rowid = const Value.absent(),
   });
   RecordsCompanion.insert({
+    this.formerPeriodId = const Value.absent(),
+    this.formerPeriodName = const Value.absent(),
     required String id,
     this.periodId = const Value.absent(),
     this.tagId = const Value.absent(),
@@ -1253,6 +1476,8 @@ class RecordsCompanion extends UpdateCompanion<Record> {
        kind = Value(kind),
        amount = Value(amount);
   static Insertable<Record> custom({
+    Expression<int>? formerPeriodId,
+    Expression<String>? formerPeriodName,
     Expression<String>? id,
     Expression<int>? periodId,
     Expression<int>? tagId,
@@ -1263,6 +1488,8 @@ class RecordsCompanion extends UpdateCompanion<Record> {
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (formerPeriodId != null) 'former_period_id': formerPeriodId,
+      if (formerPeriodName != null) 'former_period_name': formerPeriodName,
       if (id != null) 'id': id,
       if (periodId != null) 'period_id': periodId,
       if (tagId != null) 'tag_id': tagId,
@@ -1275,6 +1502,8 @@ class RecordsCompanion extends UpdateCompanion<Record> {
   }
 
   RecordsCompanion copyWith({
+    Value<int?>? formerPeriodId,
+    Value<String?>? formerPeriodName,
     Value<String>? id,
     Value<int?>? periodId,
     Value<int?>? tagId,
@@ -1285,6 +1514,8 @@ class RecordsCompanion extends UpdateCompanion<Record> {
     Value<int>? rowid,
   }) {
     return RecordsCompanion(
+      formerPeriodId: formerPeriodId ?? this.formerPeriodId,
+      formerPeriodName: formerPeriodName ?? this.formerPeriodName,
       id: id ?? this.id,
       periodId: periodId ?? this.periodId,
       tagId: tagId ?? this.tagId,
@@ -1299,6 +1530,12 @@ class RecordsCompanion extends UpdateCompanion<Record> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (formerPeriodId.present) {
+      map['former_period_id'] = Variable<int>(formerPeriodId.value);
+    }
+    if (formerPeriodName.present) {
+      map['former_period_name'] = Variable<String>(formerPeriodName.value);
+    }
     if (id.present) {
       map['id'] = Variable<String>(id.value);
     }
@@ -1331,6 +1568,8 @@ class RecordsCompanion extends UpdateCompanion<Record> {
   @override
   String toString() {
     return (StringBuffer('RecordsCompanion(')
+          ..write('formerPeriodId: $formerPeriodId, ')
+          ..write('formerPeriodName: $formerPeriodName, ')
           ..write('id: $id, ')
           ..write('periodId: $periodId, ')
           ..write('tagId: $tagId, ')
@@ -1344,6 +1583,224 @@ class RecordsCompanion extends UpdateCompanion<Record> {
   }
 }
 
+class $SurplusDecisionsTable extends SurplusDecisions
+    with TableInfo<$SurplusDecisionsTable, SurplusDecision> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SurplusDecisionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _periodIdMeta = const VerificationMeta(
+    'periodId',
+  );
+  @override
+  late final GeneratedColumn<int> periodId = GeneratedColumn<int>(
+    'period_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES periods (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [periodId, day];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'surplus_decisions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SurplusDecision> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('period_id')) {
+      context.handle(
+        _periodIdMeta,
+        periodId.isAcceptableOrUnknown(data['period_id']!, _periodIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_periodIdMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {periodId, day};
+  @override
+  SurplusDecision map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SurplusDecision(
+      periodId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}period_id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+    );
+  }
+
+  @override
+  $SurplusDecisionsTable createAlias(String alias) {
+    return $SurplusDecisionsTable(attachedDatabase, alias);
+  }
+}
+
+class SurplusDecision extends DataClass implements Insertable<SurplusDecision> {
+  final int periodId;
+  final String day;
+  const SurplusDecision({required this.periodId, required this.day});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['period_id'] = Variable<int>(periodId);
+    map['day'] = Variable<String>(day);
+    return map;
+  }
+
+  SurplusDecisionsCompanion toCompanion(bool nullToAbsent) {
+    return SurplusDecisionsCompanion(
+      periodId: Value(periodId),
+      day: Value(day),
+    );
+  }
+
+  factory SurplusDecision.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SurplusDecision(
+      periodId: serializer.fromJson<int>(json['periodId']),
+      day: serializer.fromJson<String>(json['day']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'periodId': serializer.toJson<int>(periodId),
+      'day': serializer.toJson<String>(day),
+    };
+  }
+
+  SurplusDecision copyWith({int? periodId, String? day}) => SurplusDecision(
+    periodId: periodId ?? this.periodId,
+    day: day ?? this.day,
+  );
+  SurplusDecision copyWithCompanion(SurplusDecisionsCompanion data) {
+    return SurplusDecision(
+      periodId: data.periodId.present ? data.periodId.value : this.periodId,
+      day: data.day.present ? data.day.value : this.day,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SurplusDecision(')
+          ..write('periodId: $periodId, ')
+          ..write('day: $day')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(periodId, day);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SurplusDecision &&
+          other.periodId == this.periodId &&
+          other.day == this.day);
+}
+
+class SurplusDecisionsCompanion extends UpdateCompanion<SurplusDecision> {
+  final Value<int> periodId;
+  final Value<String> day;
+  final Value<int> rowid;
+  const SurplusDecisionsCompanion({
+    this.periodId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SurplusDecisionsCompanion.insert({
+    required int periodId,
+    required String day,
+    this.rowid = const Value.absent(),
+  }) : periodId = Value(periodId),
+       day = Value(day);
+  static Insertable<SurplusDecision> custom({
+    Expression<int>? periodId,
+    Expression<String>? day,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (periodId != null) 'period_id': periodId,
+      if (day != null) 'day': day,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SurplusDecisionsCompanion copyWith({
+    Value<int>? periodId,
+    Value<String>? day,
+    Value<int>? rowid,
+  }) {
+    return SurplusDecisionsCompanion(
+      periodId: periodId ?? this.periodId,
+      day: day ?? this.day,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (periodId.present) {
+      map['period_id'] = Variable<int>(periodId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SurplusDecisionsCompanion(')
+          ..write('periodId: $periodId, ')
+          ..write('day: $day, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LedgerDatabase extends GeneratedDatabase {
   _$LedgerDatabase(QueryExecutor e) : super(e);
   $LedgerDatabaseManager get managers => $LedgerDatabaseManager(this);
@@ -1351,6 +1808,9 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
   late final $BillsTable bills = $BillsTable(this);
   late final $TagsTable tags = $TagsTable(this);
   late final $RecordsTable records = $RecordsTable(this);
+  late final $SurplusDecisionsTable surplusDecisions = $SurplusDecisionsTable(
+    this,
+  );
   late final Index recordsByDate = Index(
     'records_by_date',
     'CREATE INDEX records_by_date ON records (timestamp)',
@@ -1368,9 +1828,20 @@ abstract class _$LedgerDatabase extends GeneratedDatabase {
     bills,
     tags,
     records,
+    surplusDecisions,
     recordsByDate,
     recordsByPeriodDate,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'periods',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('surplus_decisions', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
 
 typedef $$PeriodsTableCreateCompanionBuilder = PeriodsCompanion Function({
@@ -1378,6 +1849,7 @@ typedef $$PeriodsTableCreateCompanionBuilder = PeriodsCompanion Function({
   required String operationId,
   required String start,
   Value<String?> name,
+  Value<String?> surplusFrom,
   required int allowance,
   Value<int> durationDays,
 });
@@ -1386,6 +1858,7 @@ typedef $$PeriodsTableUpdateCompanionBuilder = PeriodsCompanion Function({
   Value<String> operationId,
   Value<String> start,
   Value<String?> name,
+  Value<String?> surplusFrom,
   Value<int> allowance,
   Value<int> durationDays,
 });
@@ -1431,6 +1904,27 @@ final class $$PeriodsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$SurplusDecisionsTable, List<SurplusDecision>>
+  _surplusDecisionsRefsTable(_$LedgerDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.surplusDecisions,
+        aliasName: 'periods__id__surplus_decisions__period_id',
+      );
+
+  $$SurplusDecisionsTableProcessedTableManager get surplusDecisionsRefs {
+    final manager = $$SurplusDecisionsTableTableManager(
+      $_db,
+      $_db.surplusDecisions,
+    ).filter((f) => f.periodId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _surplusDecisionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$PeriodsTableFilterComposer
@@ -1459,6 +1953,11 @@ class $$PeriodsTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get surplusFrom => $composableBuilder(
+    column: $table.surplusFrom,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1521,6 +2020,31 @@ class $$PeriodsTableFilterComposer
     );
     return f(composer);
   }
+
+  Expression<bool> surplusDecisionsRefs(
+    Expression<bool> Function($$SurplusDecisionsTableFilterComposer f) f,
+  ) {
+    final $$SurplusDecisionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.surplusDecisions,
+      getReferencedColumn: (t) => t.periodId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SurplusDecisionsTableFilterComposer(
+            $db: $db,
+            $table: $db.surplusDecisions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$PeriodsTableOrderingComposer
@@ -1549,6 +2073,11 @@ class $$PeriodsTableOrderingComposer
 
   ColumnOrderings<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get surplusFrom => $composableBuilder(
+    column: $table.surplusFrom,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -1585,6 +2114,11 @@ class $$PeriodsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get surplusFrom => $composableBuilder(
+    column: $table.surplusFrom,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get allowance =>
       $composableBuilder(column: $table.allowance, builder: (column) => column);
@@ -1643,6 +2177,31 @@ class $$PeriodsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> surplusDecisionsRefs<T extends Object>(
+    Expression<T> Function($$SurplusDecisionsTableAnnotationComposer a) f,
+  ) {
+    final $$SurplusDecisionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.surplusDecisions,
+      getReferencedColumn: (t) => t.periodId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SurplusDecisionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.surplusDecisions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$PeriodsTableTableManager
@@ -1658,7 +2217,11 @@ class $$PeriodsTableTableManager
           $$PeriodsTableUpdateCompanionBuilder,
           (Period, $$PeriodsTableReferences),
           Period,
-          PrefetchHooks Function({bool billsRefs, bool recordsRefs})
+          PrefetchHooks Function({
+            bool billsRefs,
+            bool recordsRefs,
+            bool surplusDecisionsRefs,
+          })
         > {
   $$PeriodsTableTableManager(_$LedgerDatabase db, $PeriodsTable table)
     : super(
@@ -1677,6 +2240,7 @@ class $$PeriodsTableTableManager
                 Value<String> operationId = const Value.absent(),
                 Value<String> start = const Value.absent(),
                 Value<String?> name = const Value.absent(),
+                Value<String?> surplusFrom = const Value.absent(),
                 Value<int> allowance = const Value.absent(),
                 Value<int> durationDays = const Value.absent(),
               }) => PeriodsCompanion(
@@ -1684,6 +2248,7 @@ class $$PeriodsTableTableManager
                 operationId: operationId,
                 start: start,
                 name: name,
+                surplusFrom: surplusFrom,
                 allowance: allowance,
                 durationDays: durationDays,
               ),
@@ -1693,6 +2258,7 @@ class $$PeriodsTableTableManager
                 required String operationId,
                 required String start,
                 Value<String?> name = const Value.absent(),
+                Value<String?> surplusFrom = const Value.absent(),
                 required int allowance,
                 Value<int> durationDays = const Value.absent(),
               }) => PeriodsCompanion.insert(
@@ -1700,6 +2266,7 @@ class $$PeriodsTableTableManager
                 operationId: operationId,
                 start: start,
                 name: name,
+                surplusFrom: surplusFrom,
                 allowance: allowance,
                 durationDays: durationDays,
               ),
@@ -1711,53 +2278,82 @@ class $$PeriodsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({billsRefs = false, recordsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [
-                if (billsRefs) db.bills,
-                if (recordsRefs) db.records,
-              ],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (billsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Period,
-                      $PeriodsTable,
-                      Bill,
-                      $BillsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$PeriodsTableReferences._billsRefsTable(
-                        db,
-                      ),
-                      managerFromTypedResult: (p0) =>
-                          $$PeriodsTableReferences(db, table, p0).billsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'period_id',
-                      typedResults: items,
-                    ),
-                  if (recordsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Period,
-                      $PeriodsTable,
-                      Record,
-                      $RecordsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$PeriodsTableReferences
-                          ._recordsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$PeriodsTableReferences(db, table, p0).recordsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'period_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({
+                billsRefs = false,
+                recordsRefs = false,
+                surplusDecisionsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (billsRefs) db.bills,
+                    if (recordsRefs) db.records,
+                    if (surplusDecisionsRefs) db.surplusDecisions,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (billsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Period,
+                          $PeriodsTable,
+                          Bill,
+                          $BillsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PeriodsTableReferences
+                              ._billsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PeriodsTableReferences(db, table, p0).billsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'period_id',
+                          typedResults: items,
+                        ),
+                      if (recordsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Period,
+                          $PeriodsTable,
+                          Record,
+                          $RecordsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PeriodsTableReferences
+                              ._recordsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PeriodsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).recordsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'period_id',
+                          typedResults: items,
+                        ),
+                      if (surplusDecisionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Period,
+                          $PeriodsTable,
+                          SurplusDecision,
+                          $SurplusDecisionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$PeriodsTableReferences
+                              ._surplusDecisionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$PeriodsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).surplusDecisionsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'period_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -1774,7 +2370,11 @@ typedef $$PeriodsTableProcessedTableManager =
       $$PeriodsTableUpdateCompanionBuilder,
       (Period, $$PeriodsTableReferences),
       Period,
-      PrefetchHooks Function({bool billsRefs, bool recordsRefs})
+      PrefetchHooks Function({
+        bool billsRefs,
+        bool recordsRefs,
+        bool surplusDecisionsRefs,
+      })
     >;
 typedef $$BillsTableCreateCompanionBuilder = BillsCompanion Function({
   Value<int> id,
@@ -2066,10 +2666,12 @@ typedef $$BillsTableProcessedTableManager =
       PrefetchHooks Function({bool periodId})
     >;
 typedef $$TagsTableCreateCompanionBuilder = TagsCompanion Function({
+  Value<bool> archived,
   Value<int> id,
   required String label,
 });
 typedef $$TagsTableUpdateCompanionBuilder = TagsCompanion Function({
+  Value<bool> archived,
   Value<int> id,
   Value<String> label,
 });
@@ -2106,6 +2708,11 @@ class $$TagsTableFilterComposer extends Composer<_$LedgerDatabase, $TagsTable> {
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<bool> get archived => $composableBuilder(
+    column: $table.archived,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -2151,6 +2758,11 @@ class $$TagsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<bool> get archived => $composableBuilder(
+    column: $table.archived,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -2171,6 +2783,9 @@ class $$TagsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<bool> get archived =>
+      $composableBuilder(column: $table.archived, builder: (column) => column);
+
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -2230,13 +2845,15 @@ class $$TagsTableTableManager
           createComputedFieldComposer: () =>
               $$TagsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback: ({
+            Value<bool> archived = const Value.absent(),
             Value<int> id = const Value.absent(),
             Value<String> label = const Value.absent(),
-          }) => TagsCompanion(id: id, label: label),
+          }) => TagsCompanion(archived: archived, id: id, label: label),
           createCompanionCallback: ({
+            Value<bool> archived = const Value.absent(),
             Value<int> id = const Value.absent(),
             required String label,
-          }) => TagsCompanion.insert(id: id, label: label),
+          }) => TagsCompanion.insert(archived: archived, id: id, label: label),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
@@ -2292,6 +2909,8 @@ typedef $$TagsTableProcessedTableManager =
       PrefetchHooks Function({bool recordsRefs})
     >;
 typedef $$RecordsTableCreateCompanionBuilder = RecordsCompanion Function({
+  Value<int?> formerPeriodId,
+  Value<String?> formerPeriodName,
   required String id,
   Value<int?> periodId,
   Value<int?> tagId,
@@ -2302,6 +2921,8 @@ typedef $$RecordsTableCreateCompanionBuilder = RecordsCompanion Function({
   Value<int> rowid,
 });
 typedef $$RecordsTableUpdateCompanionBuilder = RecordsCompanion Function({
+  Value<int?> formerPeriodId,
+  Value<String?> formerPeriodName,
   Value<String> id,
   Value<int?> periodId,
   Value<int?> tagId,
@@ -2360,6 +2981,16 @@ class $$RecordsTableFilterComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnFilters<int> get formerPeriodId => $composableBuilder(
+    column: $table.formerPeriodId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get formerPeriodName => $composableBuilder(
+    column: $table.formerPeriodName,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnFilters(column),
@@ -2442,6 +3073,16 @@ class $$RecordsTableOrderingComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  ColumnOrderings<int> get formerPeriodId => $composableBuilder(
+    column: $table.formerPeriodId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get formerPeriodName => $composableBuilder(
+    column: $table.formerPeriodName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
     builder: (column) => ColumnOrderings(column),
@@ -2523,6 +3164,16 @@ class $$RecordsTableAnnotationComposer
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
+  GeneratedColumn<int> get formerPeriodId => $composableBuilder(
+    column: $table.formerPeriodId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get formerPeriodName => $composableBuilder(
+    column: $table.formerPeriodName,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
@@ -2613,6 +3264,8 @@ class $$RecordsTableTableManager
               $$RecordsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
+                Value<int?> formerPeriodId = const Value.absent(),
+                Value<String?> formerPeriodName = const Value.absent(),
                 Value<String> id = const Value.absent(),
                 Value<int?> periodId = const Value.absent(),
                 Value<int?> tagId = const Value.absent(),
@@ -2622,6 +3275,8 @@ class $$RecordsTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecordsCompanion(
+                formerPeriodId: formerPeriodId,
+                formerPeriodName: formerPeriodName,
                 id: id,
                 periodId: periodId,
                 tagId: tagId,
@@ -2633,6 +3288,8 @@ class $$RecordsTableTableManager
               ),
           createCompanionCallback:
               ({
+                Value<int?> formerPeriodId = const Value.absent(),
+                Value<String?> formerPeriodName = const Value.absent(),
                 required String id,
                 Value<int?> periodId = const Value.absent(),
                 Value<int?> tagId = const Value.absent(),
@@ -2642,6 +3299,8 @@ class $$RecordsTableTableManager
                 Value<String?> note = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecordsCompanion.insert(
+                formerPeriodId: formerPeriodId,
+                formerPeriodName: formerPeriodName,
                 id: id,
                 periodId: periodId,
                 tagId: tagId,
@@ -2728,6 +3387,275 @@ typedef $$RecordsTableProcessedTableManager =
       Record,
       PrefetchHooks Function({bool periodId, bool tagId})
     >;
+typedef $$SurplusDecisionsTableCreateCompanionBuilder =
+    SurplusDecisionsCompanion Function({
+      required int periodId,
+      required String day,
+      Value<int> rowid,
+    });
+typedef $$SurplusDecisionsTableUpdateCompanionBuilder =
+    SurplusDecisionsCompanion Function({
+      Value<int> periodId,
+      Value<String> day,
+      Value<int> rowid,
+    });
+
+final class $$SurplusDecisionsTableReferences
+    extends
+        BaseReferences<
+          _$LedgerDatabase,
+          $SurplusDecisionsTable,
+          SurplusDecision
+        > {
+  $$SurplusDecisionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $PeriodsTable _periodIdTable(_$LedgerDatabase db) =>
+      db.periods.createAlias('surplus_decisions__period_id__periods__id');
+
+  $$PeriodsTableProcessedTableManager get periodId {
+    final $_column = $_itemColumn<int>('period_id')!;
+
+    final manager = $$PeriodsTableTableManager(
+      $_db,
+      $_db.periods,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_periodIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SurplusDecisionsTableFilterComposer
+    extends Composer<_$LedgerDatabase, $SurplusDecisionsTable> {
+  $$SurplusDecisionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$PeriodsTableFilterComposer get periodId {
+    final $$PeriodsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.periodId,
+      referencedTable: $db.periods,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeriodsTableFilterComposer(
+            $db: $db,
+            $table: $db.periods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SurplusDecisionsTableOrderingComposer
+    extends Composer<_$LedgerDatabase, $SurplusDecisionsTable> {
+  $$SurplusDecisionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$PeriodsTableOrderingComposer get periodId {
+    final $$PeriodsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.periodId,
+      referencedTable: $db.periods,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeriodsTableOrderingComposer(
+            $db: $db,
+            $table: $db.periods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SurplusDecisionsTableAnnotationComposer
+    extends Composer<_$LedgerDatabase, $SurplusDecisionsTable> {
+  $$SurplusDecisionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  $$PeriodsTableAnnotationComposer get periodId {
+    final $$PeriodsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.periodId,
+      referencedTable: $db.periods,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PeriodsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.periods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SurplusDecisionsTableTableManager
+    extends
+        RootTableManager<
+          _$LedgerDatabase,
+          $SurplusDecisionsTable,
+          SurplusDecision,
+          $$SurplusDecisionsTableFilterComposer,
+          $$SurplusDecisionsTableOrderingComposer,
+          $$SurplusDecisionsTableAnnotationComposer,
+          $$SurplusDecisionsTableCreateCompanionBuilder,
+          $$SurplusDecisionsTableUpdateCompanionBuilder,
+          (SurplusDecision, $$SurplusDecisionsTableReferences),
+          SurplusDecision,
+          PrefetchHooks Function({bool periodId})
+        > {
+  $$SurplusDecisionsTableTableManager(
+    _$LedgerDatabase db,
+    $SurplusDecisionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SurplusDecisionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SurplusDecisionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SurplusDecisionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> periodId = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SurplusDecisionsCompanion(
+                periodId: periodId,
+                day: day,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int periodId,
+                required String day,
+                Value<int> rowid = const Value.absent(),
+              }) => SurplusDecisionsCompanion.insert(
+                periodId: periodId,
+                day: day,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SurplusDecisionsTable, SurplusDecision>(table),
+                  $$SurplusDecisionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({periodId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (periodId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.periodId,
+                        referencedTable: $$SurplusDecisionsTableReferences
+                            ._periodIdTable(db),
+                        referencedColumn: $$SurplusDecisionsTableReferences
+                            ._periodIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SurplusDecisionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LedgerDatabase,
+      $SurplusDecisionsTable,
+      SurplusDecision,
+      $$SurplusDecisionsTableFilterComposer,
+      $$SurplusDecisionsTableOrderingComposer,
+      $$SurplusDecisionsTableAnnotationComposer,
+      $$SurplusDecisionsTableCreateCompanionBuilder,
+      $$SurplusDecisionsTableUpdateCompanionBuilder,
+      (SurplusDecision, $$SurplusDecisionsTableReferences),
+      SurplusDecision,
+      PrefetchHooks Function({bool periodId})
+    >;
 
 class $LedgerDatabaseManager {
   final _$LedgerDatabase _db;
@@ -2739,4 +3667,6 @@ class $LedgerDatabaseManager {
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
   $$RecordsTableTableManager get records =>
       $$RecordsTableTableManager(_db, _db.records);
+  $$SurplusDecisionsTableTableManager get surplusDecisions =>
+      $$SurplusDecisionsTableTableManager(_db, _db.surplusDecisions);
 }

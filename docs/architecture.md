@@ -6,7 +6,7 @@ Start a budget on the local date the allowance arrives. The window runs from `st
 
 Setup asks for the allowance amount and optional named fixed costs such as Rent. Show the resulting spendable pool and day-one allowance before Save. Commit the period and its fixed deductions together. A ₹2,000 Rent allocation consumes ₹2,000 at setup. It appears in the period’s fixed-cost breakdown, and paying the bill from that money requires no further entry.
 
-A top-up is a dated addition to the active pool and preserves the end date. Starting a new budget creates an independent window with its own allowance and fixed costs. On an early restart, the newest period covering today is active. Keep earlier balances and entry assignments in history. The new period starts with the newly entered allowance. Confirming budget deletion permanently removes the period and its assigned purchases, Savings transfers, top-ups and fixed costs in one transaction. Deletion uses the budget ID so overlapping periods and unassigned entries remain available.
+A top-up is a dated addition to the active pool and preserves the end date. Starting a new budget creates an independent window with its own allowance and fixed costs. On an early restart, the newest period covering today is active. Keep earlier balances and entry assignments in history. The new period starts with the newly entered allowance. Confirming budget deletion permanently removes the period and its assigned purchases, top-ups and fixed costs in one transaction. Deletion uses the budget ID so overlapping periods and unassigned entries remain available.
 
 ## Rolling daily budget
 
@@ -18,12 +18,12 @@ For a date `d` in the period, sum only records assigned to that period. Every mo
 | --- | --- |
 | Initial pool | Allowance received minus all setup fixed deductions. |
 | Days left, including `d` | One plus the calendar-day difference between `d` and the inclusive end date. |
-| Pool used to set the allowance for `d` | Initial pool + top-ups **through** `d` − Savings transfers **through** `d` − everyday purchases **before** `d`. |
+| Pool used to set the allowance for `d` | Initial pool + wallet returns through `d` + top-ups **through** `d` − Savings transfers **through** `d` − everyday purchases **before** `d`. |
 | Allowance for `d` | Divide that pool by days left, using whole paise. |
 | Today’s Remaining Budget (when `d` is today) | Allowance for `d` minus all everyday purchases **on** `d`. |
 | Spendable balance at the end of `d`, or live so far today | Pool used to set the allowance for `d` minus purchases on `d`. |
 | Projected allowance for the next day | Divide the spendable balance by the number of days **after** `d`, assuming no further activity. Omit the projection on the final day. |
-| Saved this period | Sum of manual Savings transfers in the period. Total saved across periods is the sum of those transfers across the ledger. |
+| Saved this period | Contributions less returns to this budget. Global Savings also includes direct withdrawals and deletion adjustments. |
 
 A purchase reduces today’s remaining budget rupee for rupee. A Savings transfer reduces spendable funds by its full amount and spreads that reduction over the transfer day and the days still ahead. A top-up increases the same pool on its recorded date. A backdated correction changes the affected day and later balances. Recompute from the dated records after edits, deletion or Undo. Division remainders stay in the spendable pool. On the final day the divisor is one.
 
@@ -76,10 +76,18 @@ Domain is pure Dart. Use a function for allowance calculations, pass the date an
 | Expense tags | ID, label | Seed Food and Miscellaneous. Custom tags share their purchase behavior. |
 | Ledger entries | ID, period ID, local date, local time, kind, amount in paise, optional expense tag and note | Kinds are purchase, Savings transfer and top-up. A purchase requires a tag. A transfer or top-up is identified by its kind. Amounts are positive. |
 
-Use a nullable period reference for purchases or transfers entered on a past date outside any budget. They appear in lookup. A top-up requires an active period. A new purchase or Savings transfer belongs to the explicitly selected budget and must use a date in that period. With no explicit selection, use the newest period covering the entry date. Preserve its assignment on edit while the date remains in that period. If the date moves outside, resolve the new assignment in the same write. Same-day restarts preserve the ownership of earlier entries.
+Use a nullable period reference for purchases or transfers entered on a past date outside any budget. They appear in lookup. A top-up requires an active period. A new purchase or Savings transfer belongs to the explicitly selected budget and must use a date in that period. With no explicit selection, use the newest period covering the entry date. Preserve its assignment on edit while the date remains in that period. If the date moves outside, require an explicit destination before writing. Same-day restarts preserve the ownership of earlier entries.
 
 Use a transaction and stable operation ID for setup so retrying Save cannot duplicate the period or its fixed costs. Use stable entry IDs for quick-add retries and restore the same entry on Undo. Index by local date and by period/date. Derive balances from committed facts, then update the affected Riverpod views without resetting the date, scroll position or keypad.
 
 An expense save checks its prior or selected period directly and only searches for a covering period when the date needs an assignment. The live dashboard consumes a consistent ledger snapshot. It indexes entries once per snapshot by period and civil day, reuses those lookups when the date or filter changes, and builds category rows and entry tiles as they approach the viewport.
 
 Use Drift with native SQLite on Android and Linux. For Chrome, ship the matching SQLite WASM and Drift worker assets. Cache the app shell, renderer, fonts and database assets needed to reopen offline after the first successful load. Verify persistence across a browser reload. See [Drift platform support](https://drift.simonbinder.eu/platforms/), [Drift web setup](https://drift.simonbinder.eu/platforms/web/) and [project verification commands](../AGENTS.md).
+
+## Wallet and period lifecycle
+
+Schema v4 keeps existing Savings record IDs, timestamps and amounts in place. The same movement supplies both wallet and period calculations. Deleting a period detaches its wallet movements with the former budget ID and name. The confirmation shows gross contributions, returns to that period, net contribution floored at zero, current wallet, and both outcomes. Record an explicit current-time adjustment for removal or reset. Validate the wallet timeline in timestamp and ID order within the write transaction.
+
+A return occurs now and requires a destination covering today. A direct withdrawal only reduces Savings. Expenses use the date and owner displayed in history, including an explicit unassigned destination. Only active periods appear in the main selector. Management includes scheduled and ended periods. Scheduled fixed costs reserve money in their own period. Expense tags can be archived while retaining their historical labels.
+
+At midnight or resume, offer positive closed-day surplus oldest first within a budget. Keeping it records the decision without a credit. Saving posts a wallet contribution on acceptance, capped by remaining funds. Keep the accepted source day in its unique record ID and record the budget/day decision atomically. Keep all advances the review date for that budget. Post-expiry contributions from final-day surplus settle the remaining closing funds. Existing budgets start review at migration.

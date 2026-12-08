@@ -19,6 +19,7 @@ class EntrySheet extends ConsumerStatefulWidget {
     required this.date,
     this.initialTag,
     this.selectedBudget,
+    this.periods = const [],
     this.entry,
     this.kind,
   });
@@ -27,6 +28,7 @@ class EntrySheet extends ConsumerStatefulWidget {
   final DateTime date;
   final int? initialTag;
   final BudgetPeriod? selectedBudget;
+  final List<BudgetPeriod> periods;
   final LedgerEntry? entry;
   final EntryKind? kind;
 
@@ -34,7 +36,22 @@ class EntrySheet extends ConsumerStatefulWidget {
   ConsumerState<EntrySheet> createState() => _EntrySheetState();
 }
 
-class _EntrySheetState extends ConsumerState<EntrySheet> {
+class _EntrySheetState extends ConsumerState<EntrySheet>
+    with WidgetsBindingObserver {
+  bool nativeKeyboardVisible = false;
+  @override
+  void didChangeMetrics() {
+    if (!mounted) return;
+    final visible = View.of(context).viewInsets.bottom > 0;
+    if (nativeKeyboardVisible && !visible && noteFocus.hasFocus) {
+      focus.requestFocus();
+    }
+    nativeKeyboardVisible = visible;
+  }
+
+  final noteFocus = FocusNode();
+  int? destination;
+  bool confirmDestination = false;
   final note = TextEditingController();
   final focus = FocusNode();
   late final String id;
@@ -49,13 +66,19 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    noteFocus.addListener(_focusChanged);
+    destination = widget.entry?.periodId ?? widget.selectedBudget?.id;
     final entry = widget.entry;
     id = entry?.id ?? const Uuid().v4();
     kind = entry?.kind ?? widget.kind ?? EntryKind.purchase;
     tagId = entry?.tagId ?? widget.initialTag;
-    tags = [...widget.tags];
+    tags = widget.tags
+        .where((t) => !t.archived || entry?.tagId == t.id)
+        .toList();
+    if (!tags.any((t) => t.id == tagId)) tagId = tags.firstOrNull?.id;
     final now = DateTime.now();
-    final day = kind == EntryKind.topUp ? now : widget.date;
+    final day = immediate ? now : widget.date;
     timestamp =
         entry?.at ??
         DateTime(day.year, day.month, day.day, now.hour, now.minute);
@@ -66,9 +89,16 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
     }
   }
 
+  bool get immediate =>
+      kind == EntryKind.topUp ||
+      kind == EntryKind.withdrawal ||
+      kind == EntryKind.savingsReturn;
+  void _focusChanged() => setState(() {});
   @override
   void dispose() {
     amount.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    noteFocus.dispose();
     note.dispose();
     focus.dispose();
     super.dispose();
@@ -89,6 +119,10 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
   Future<void> _save() async {
     final paise = parsePaise(amount.value) ?? 0;
     if (saving || paise <= 0) return;
+    if (confirmDestination) {
+      setState(() => error = 'Confirm the destination below.');
+      return;
+    }
     setState(() {
       saving = true;
       error = null;
@@ -102,12 +136,13 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
               id: id,
               kind: kind,
               amount: paise,
-              periodId: widget.selectedBudget?.id,
-              at: kind == EntryKind.topUp ? now : timestamp,
+              periodId: destination,
+              at: immediate ? now : timestamp,
               tagId: kind == EntryKind.purchase ? tagId : null,
               note: note.text.trim().isEmpty ? null : note.text.trim(),
             ),
             now,
+            explicitDestination: true,
           );
       if (mounted) {
         Navigator.of(context).pop(kind == EntryKind.purchase ? tagId : null);
@@ -174,6 +209,9 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
       EntryKind.purchase => 'Save expense',
       EntryKind.savings => 'Transfer to Savings',
       EntryKind.topUp => 'Add top-up',
+      EntryKind.savingsReturn => 'Return to budget',
+      EntryKind.withdrawal => 'Withdraw Savings',
+      EntryKind.walletAdjustment => 'Adjustment',
     };
     return SafeArea(
       child: Focus(
@@ -221,27 +259,71 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                                   EntryKind.purchase => 'Add expense',
                                   EntryKind.savings => 'Savings transfer',
                                   EntryKind.topUp => 'Top up budget',
+                                  _ => action,
                                 },
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
-                      if (kind != EntryKind.topUp)
-                        Text(DateFormat.MMMd().format(timestamp)),
+                      if (!immediate) Text(DateFormat.MMMd().format(timestamp)),
                     ],
                   ),
                   const SizedBox(height: ExpenseSpace.gap),
-                  BalanceCard(
-                    subtle: true,
-                    child: ValueListenableBuilder<String>(
-                      valueListenable: amount,
-                      builder: (context, draft, _) => BalanceAmount(
-                        draft.isEmpty ? '₹0' : '₹$draft',
-                        compact: true,
+                  GestureDetector(
+                    onTap: focus.requestFocus,
+                    child: BalanceCard(
+                      subtle: true,
+                      child: ValueListenableBuilder<String>(
+                        valueListenable: amount,
+                        builder: (context, draft, _) => BalanceAmount(
+                          draft.isEmpty ? '₹0' : '₹$draft',
+                          compact: true,
+                        ),
                       ),
                     ),
                   ),
+                  if (kind != EntryKind.withdrawal &&
+                      (confirmDestination ||
+                          widget.periods
+                                  .where((p) => p.covers(timestamp))
+                                  .length >
+                              1 ||
+                          kind == EntryKind.savingsReturn))
+                    DropdownButtonFormField<int>(
+                      decoration: const InputDecoration(
+                        labelText: 'Destination budget',
+                      ),
+                      initialValue: destination ?? -1,
+                      items: [
+                        if (kind != EntryKind.savingsReturn &&
+                            kind != EntryKind.topUp)
+                          const DropdownMenuItem(
+                            value: -1,
+                            child: Text('Unassigned'),
+                          ),
+                        for (final p in widget.periods.where(
+                          (p) => p.covers(timestamp),
+                        ))
+                          DropdownMenuItem(
+                            value: p.id,
+                            child: Text(
+                              p.name ?? DateFormat.yMMMd().format(p.start),
+                            ),
+                          ),
+                      ],
+                      onChanged: (id) => setState(() {
+                        destination = id == -1 ? null : id;
+                        confirmDestination = false;
+                        error = null;
+                      }),
+                    ),
+                  if (confirmDestination)
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => confirmDestination = false),
+                      child: const Text('Confirm destination'),
+                    ),
                   const SizedBox(height: ExpenseSpace.gap),
-                  if (kind != EntryKind.topUp) ...[
+                  if (!immediate) ...[
                     Wrap(
                       spacing: 6,
                       runSpacing: 2,
@@ -275,10 +357,15 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                       expansionAnimationStyle: ExpenseMotion.expansion(context),
                       tilePadding: EdgeInsets.zero,
                       title: const Text('Note and date'),
+                      onExpansionChanged: (open) {
+                        if (!open) focus.requestFocus();
+                      },
                       childrenPadding: const EdgeInsets.only(bottom: 8),
                       children: [
                         TextField(
                           controller: note,
+                          focusNode: noteFocus,
+                          onSubmitted: (_) => focus.requestFocus(),
                           enabled: !saving,
                           decoration: const InputDecoration(
                             labelText: 'Note (optional)',
@@ -296,7 +383,6 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                                       final day = await chooseDate(
                                         context,
                                         timestamp,
-                                        budget: widget.selectedBudget,
                                       );
                                       if (day == null || !mounted) return;
                                       final now = DateTime.now();
@@ -308,6 +394,17 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                                         timestamp.minute,
                                       );
                                       setState(() {
+                                        final available = widget.periods
+                                            .where((p) => p.covers(value))
+                                            .toList();
+                                        if (destination != null &&
+                                            !available.any(
+                                              (p) => p.id == destination,
+                                            )) {
+                                          destination =
+                                              available.lastOrNull?.id;
+                                          confirmDestination = true;
+                                        }
                                         timestamp = value.isAfter(now)
                                             ? now
                                             : value;
@@ -325,46 +422,47 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                       ],
                     ),
                   ],
-                  for (final row in const ['123', '456', '789', '.0⌫'])
-                    Row(
-                      children: [
-                        for (final key in row.split(''))
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.all(3),
-                              child: FilledButton.tonal(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: ExpenseColors.canvas,
-                                  foregroundColor: ExpenseColors.ink,
-                                  minimumSize: const Size(48, 48),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(17),
+                  if (!noteFocus.hasFocus)
+                    for (final row in const ['123', '456', '789', '.0⌫'])
+                      Row(
+                        children: [
+                          for (final key in row.split(''))
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(3),
+                                child: FilledButton.tonal(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: ExpenseColors.canvas,
+                                    foregroundColor: ExpenseColors.ink,
+                                    minimumSize: const Size(48, 48),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(17),
+                                    ),
                                   ),
+                                  onPressed: saving
+                                      ? null
+                                      : () {
+                                          if (!focus.hasPrimaryFocus) {
+                                            focus.requestFocus();
+                                          }
+                                          _key(key);
+                                        },
+                                  child: key == '⌫'
+                                      ? const Icon(
+                                          Icons.backspace_outlined,
+                                          semanticLabel: 'Backspace',
+                                        )
+                                      : Text(
+                                          key,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium,
+                                        ),
                                 ),
-                                onPressed: saving
-                                    ? null
-                                    : () {
-                                        if (!focus.hasPrimaryFocus) {
-                                          focus.requestFocus();
-                                        }
-                                        _key(key);
-                                      },
-                                child: key == '⌫'
-                                    ? const Icon(
-                                        Icons.backspace_outlined,
-                                        semanticLabel: 'Backspace',
-                                      )
-                                    : Text(
-                                        key,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium,
-                                      ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
+                        ],
+                      ),
                   if (error != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),

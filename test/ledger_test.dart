@@ -210,11 +210,11 @@ void main() {
       expect(after.periods.single.fixedCosts.single.label, 'Rent');
       expect(
         after.entries.map((entry) => entry.id),
-        unorderedEquals(['unassigned-purchase', 'new-purchase']),
+        unorderedEquals(['unassigned-purchase', 'new-purchase', 'old-savings']),
       );
       expect(after.tags.map((tag) => tag.id), before.tags.map((tag) => tag.id));
       expect(after.purchaseTotalOn(civilDay(dayBefore), null), 1000);
-      expect(after.totalSaved, 0);
+      expect(after.totalSaved, 1000);
     },
   );
 

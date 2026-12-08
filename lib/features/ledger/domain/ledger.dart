@@ -1,7 +1,24 @@
-enum EntryKind { purchase, savings, topUp }
+enum EntryKind {
+  purchase,
+  savings,
+  topUp,
+  savingsReturn,
+  withdrawal,
+  walletAdjustment,
+}
 
 DateTime civilDay(DateTime value) =>
     DateTime.utc(value.year, value.month, value.day);
+
+extension WalletEffect on EntryKind {
+  int walletChange(int amount) => switch (this) {
+    EntryKind.savings => amount,
+    EntryKind.savingsReturn ||
+    EntryKind.withdrawal ||
+    EntryKind.walletAdjustment => -amount,
+    _ => 0,
+  };
+}
 
 class BudgetPeriod {
   const BudgetPeriod(
@@ -10,6 +27,8 @@ class BudgetPeriod {
     this.allowance,
     this.fixedCosts, {
     this.name,
+    this.surplusFrom,
+    this.reviewedDays = const {},
     this.durationDays = defaultDurationDays,
   });
 
@@ -18,6 +37,8 @@ class BudgetPeriod {
   final int allowance;
   final List<FixedCost> fixedCosts;
   final String? name;
+  final DateTime? surplusFrom;
+  final Set<DateTime> reviewedDays;
   final int durationDays;
 
   static const defaultDurationDays = 30;
@@ -44,7 +65,8 @@ class FixedCost {
 }
 
 class ExpenseTag {
-  const ExpenseTag(this.id, this.label);
+  const ExpenseTag(this.id, this.label, {this.archived = false});
+  final bool archived;
   final int id;
   final String label;
 }
@@ -58,6 +80,7 @@ class LedgerEntry {
     this.periodId,
     this.tagId,
     this.note,
+    this.formerPeriodName,
   });
 
   final String id;
@@ -67,6 +90,7 @@ class LedgerEntry {
   final int? periodId;
   final int? tagId;
   final String? note;
+  final String? formerPeriodName;
 
   void validate(DateTime now) {
     if (amount <= 0) throw const FormatException('Enter a positive amount.');
@@ -86,6 +110,7 @@ class Ledger {
   final List<ExpenseTag> tags;
   final List<LedgerEntry> entries;
 
+  final _offers = <(int, DateTime), ({DateTime day, int amount})?>{};
   late final _labels = {for (final tag in tags) tag.id: tag.label};
   late final _index = _LedgerIndex(entries);
 
@@ -118,6 +143,12 @@ class Ledger {
 class _LedgerIndex {
   _LedgerIndex(List<LedgerEntry> entries) {
     for (final entry in entries) {
+      totalSaved += entry.kind.walletChange(entry.amount);
+      if (entry.formerPeriodName != null ||
+          entry.kind == EntryKind.withdrawal ||
+          entry.kind == EntryKind.walletAdjustment) {
+        continue;
+      }
       final day = civilDay(entry.at);
       final period = entry.periodId;
       final key = (day, period);
@@ -130,7 +161,6 @@ class _LedgerIndex {
           ifAbsent: () => entry.amount,
         );
       }
-      if (entry.kind == EntryKind.savings) totalSaved += entry.amount;
       final tag = entry.tagId;
       if (tag != null) {
         _addTagTotal(tagsByDay[day] ??= {}, tag, entry.amount);
@@ -196,6 +226,12 @@ class DailyBudget {
         case EntryKind.savings:
           saved += entry.amount;
           pool -= entry.amount;
+        case EntryKind.withdrawal:
+        case EntryKind.walletAdjustment:
+          break;
+        case EntryKind.savingsReturn:
+          saved -= entry.amount;
+          pool += entry.amount;
         case EntryKind.topUp:
           pool += entry.amount;
       }
@@ -228,8 +264,25 @@ abstract interface class LedgerRepository {
     required String name,
     required int durationDays,
   });
-  Future<void> deletePeriod(int id);
-  Future<void> saveEntry(LedgerEntry entry, DateTime now);
+  Future<void> deletePeriod(
+    int id, {
+    WalletPreview? preview,
+    bool removeSavings = false,
+  });
+  Future<void> archiveTag(int id);
+  Future<void> settleSurplus(
+    int id,
+    DateTime day,
+    int expected, {
+    required bool save,
+    bool keepAll = false,
+  });
+
+  Future<void> saveEntry(
+    LedgerEntry entry,
+    DateTime now, {
+    bool explicitDestination = false,
+  });
   Future<void> deleteEntry(String id);
   Future<void> restoreEntry(LedgerEntry entry);
   Future<int> addTag(String label);
@@ -240,4 +293,94 @@ int? parsePaise(String input) {
   if (match == null) return null;
   return int.parse(match[1]!) * 100 +
       int.parse((match[2] ?? '').padRight(2, '0'));
+}
+
+typedef WalletPreview = ({int contributions, int returns, int balance});
+
+extension WalletPreviewAmounts on WalletPreview {
+  int get net => (contributions - returns).clamp(0, contributions);
+  int get deduction => net.clamp(0, balance);
+}
+
+extension BudgetHistory on Ledger {
+  int settledAfterEnd(BudgetPeriod period) => entriesFor(period.id)
+      .where(
+        (e) =>
+            e.kind == EntryKind.savings && civilDay(e.at).isAfter(period.end),
+      )
+      .fold<int>(0, (sum, e) => sum + e.amount);
+  WalletPreview preview(int id) {
+    var contributions = 0;
+    var returns = 0;
+    for (final e in entriesFor(id)) {
+      if (e.kind == EntryKind.savings) contributions += e.amount;
+      if (e.kind == EntryKind.savingsReturn) returns += e.amount;
+    }
+    return (
+      contributions: contributions,
+      returns: returns,
+      balance: totalSaved,
+    );
+  }
+
+  ({DateTime day, int amount})? surplus(BudgetPeriod period, DateTime now) {
+    final today = civilDay(now);
+    final key = (period.id, today);
+    if (!_offers.containsKey(key)) {
+      _offers[key] = _computeSurplus(period, today);
+    }
+    return _offers[key];
+  }
+
+  ({DateTime day, int amount})? _computeSurplus(
+    BudgetPeriod period,
+    DateTime today,
+  ) {
+    final end = today.isAfter(period.end) ? period.end : today;
+    if (!period.covers(end)) return null;
+    final entries = entriesFor(period.id);
+    final available =
+        DailyBudget.calculate(period, end, entries).pool -
+        settledAfterEnd(period);
+    if (available <= 0) return null;
+    var day = civilDay(period.surplusFrom ?? period.start);
+    if (day.isBefore(civilDay(period.start))) day = civilDay(period.start);
+    // For eligibility, reserve earlier accepted offers after their source day.
+    // Their actual wallet and budget effects still use the acceptance timestamp.
+    if (!day.isBefore(today) || day.isAfter(end)) return null;
+    var pool =
+        period.allowance -
+        period.fixedCosts.fold<int>(0, (sum, bill) => sum + bill.amount);
+    final adjustments = <DateTime, int>{};
+    final purchases = <DateTime, int>{};
+    for (final entry in entries) {
+      final date = entry.id.startsWith('surplus:')
+          ? civilDay(DateTime.parse(entry.id.split(':').last))
+                .add(const Duration(days: 1))
+          : civilDay(entry.at);
+      final change = switch (entry.kind) {
+        EntryKind.purchase || EntryKind.savings => -entry.amount,
+        EntryKind.topUp || EntryKind.savingsReturn => entry.amount,
+        _ => 0,
+      };
+      if (date.isBefore(day)) {
+        pool += change;
+      } else if (entry.kind == EntryKind.purchase) {
+        purchases[date] = (purchases[date] ?? 0) + entry.amount;
+      } else {
+        adjustments[date] = (adjustments[date] ?? 0) + change;
+      }
+    }
+    while (day.isBefore(today) && !day.isAfter(end)) {
+      pool += adjustments[day] ?? 0;
+      final spent = purchases[day] ?? 0;
+      final remaining = pool ~/ (period.end.difference(day).inDays + 1) - spent;
+      pool -= spent;
+      if (remaining > 0 && !period.reviewedDays.contains(day)) {
+        return (day: day, amount: remaining.clamp(0, available));
+      }
+      day = day.add(const Duration(days: 1));
+    }
+    return null;
+  }
 }
