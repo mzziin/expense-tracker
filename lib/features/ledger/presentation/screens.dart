@@ -445,7 +445,6 @@ class _DashboardState extends ConsumerState<Dashboard>
                         Text(
                           'Ends ${DateFormat.yMMMd().format(balancePeriod!.end)}',
                         ),
-                        Text('${money(budget.saved)} saved this period'),
                       ],
                     ),
                   ],
