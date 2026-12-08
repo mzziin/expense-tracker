@@ -71,6 +71,23 @@ void main() {
     await settleLedger();
     tester.view.physicalSize = const Size(350, 1000);
     await tester.pumpAndSettle();
+    final actionViewport = tester.getRect(
+      find.byKey(const ValueKey('budget-actions')),
+    );
+    Rect buttonBounds(String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first,
+    );
+    final fixedCostsBounds = buttonBounds('Fixed costs');
+    expect(
+      buttonBounds('Top up').left,
+      greaterThanOrEqualTo(actionViewport.left),
+    );
+    expect(
+      buttonBounds('Savings · ₹0 total').right,
+      lessThan(fixedCostsBounds.left),
+    );
+    expect(actionViewport.right - fixedCostsBounds.left, closeTo(42, 1));
+    expect(fixedCostsBounds.right, greaterThan(actionViewport.right));
     final foodCard = find
         .ancestor(of: find.text('Food'), matching: find.byType(InkWell))
         .first;

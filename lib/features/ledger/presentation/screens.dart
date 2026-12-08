@@ -466,51 +466,87 @@ class _DashboardState extends ConsumerState<Dashboard>
               ),
             ),
             const SizedBox(height: 8),
-            ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(
-                dragDevices: {
-                  ...ScrollConfiguration.of(context).dragDevices,
-                  PointerDeviceKind.mouse,
-                },
-              ),
-              child: SingleChildScrollView(
-                key: const ValueKey('budget-actions'),
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    if (active != null && balancePeriod?.id == active.id)
-                      OutlinedButton.icon(
-                        onPressed: () => _add(ledger, kind: EntryKind.topUp),
-                        icon: const Icon(Icons.add),
-                        label: const Text('Top up'),
-                      ),
-                    OutlinedButton.icon(
-                      onPressed: () => _add(ledger, kind: EntryKind.savings),
-                      icon: const Icon(
-                        Icons.savings_outlined,
-                        color: ExpenseColors.savings,
-                      ),
-                      label: Text('Savings · ${money(saved)} total'),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 8.0;
+                const fixedCostsPeek = 42.0;
+                final canTopUp =
+                    active != null && balancePeriod?.id == active.id;
+                final width = constraints.maxWidth;
+                final compact = canTopUp && width >= 240 && width < 480;
+                final topUpWidth = compact
+                    ? (width * .30).clamp(88.0, 124.0)
+                    : null;
+                final savingsWidth = topUpWidth == null
+                    ? null
+                    : width - topUpWidth - gap * 2 - fixedCostsPeek;
+                final compactPadding = compact
+                    ? OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      )
+                    : null;
+                final scrollBehavior = ScrollConfiguration.of(context);
+                return ScrollConfiguration(
+                  behavior: scrollBehavior.copyWith(
+                    dragDevices: {
+                      ...scrollBehavior.dragDevices,
+                      PointerDeviceKind.mouse,
+                    },
+                  ),
+                  child: SingleChildScrollView(
+                    key: const ValueKey('budget-actions'),
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: gap,
+                      children: [
+                        if (canTopUp)
+                          SizedBox(
+                            width: topUpWidth,
+                            child: OutlinedButton.icon(
+                              onPressed: () =>
+                                  _add(ledger, kind: EntryKind.topUp),
+                              style: compactPadding,
+                              icon: const Icon(Icons.add),
+                              label: const Text('Top up'),
+                            ),
+                          ),
+                        SizedBox(
+                          width: savingsWidth,
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _add(ledger, kind: EntryKind.savings),
+                            style: compactPadding,
+                            icon: const Icon(
+                              Icons.savings_outlined,
+                              color: ExpenseColors.savings,
+                            ),
+                            label: Text(
+                              'Savings · ${money(saved)} total',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: balancePeriod == null
+                              ? null
+                              : () => _showFixedCosts(balancePeriod),
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          label: const Text('Fixed costs'),
+                        ),
+                        if (balancePeriod != null)
+                          OutlinedButton.icon(
+                            onPressed: deletingBudget
+                                ? null
+                                : () => _deleteBudget(balancePeriod),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('Delete budget'),
+                          ),
+                      ],
                     ),
-                    OutlinedButton.icon(
-                      onPressed: balancePeriod == null
-                          ? null
-                          : () => _showFixedCosts(balancePeriod),
-                      icon: const Icon(Icons.receipt_long_outlined),
-                      label: const Text('Fixed costs'),
-                    ),
-                    if (balancePeriod != null)
-                      OutlinedButton.icon(
-                        onPressed: deletingBudget
-                            ? null
-                            : () => _deleteBudget(balancePeriod),
-                        icon: const Icon(Icons.delete_outline),
-                        label: const Text('Delete budget'),
-                      ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: ExpenseSpace.section),
             if (ledger.periods.length > 1 ||
