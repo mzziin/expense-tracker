@@ -2,11 +2,11 @@
 
 ## Allowance period
 
-Start a budget on the local date the allowance arrives. The window runs from `startDate` through `startDate + 29 calendar days`, inclusive. For example, a budget started on 10 June runs through 9 July. Count civil dates across month and year boundaries.
+Start a budget on the local date the allowance arrives. The window runs from `startDate` through `startDate + (durationDays - 1) calendar days`, inclusive. Duration is a positive whole number and defaults to 30 days for new and existing budgets. For example, a 30-day budget started on 10 June runs through 9 July. Count civil dates across month and year boundaries.
 
 Setup asks for the allowance amount and optional named fixed costs such as Rent. Show the resulting spendable pool and day-one allowance before Save. Commit the period and its fixed deductions together. A ₹2,000 Rent allocation consumes ₹2,000 at setup. It appears in the period’s fixed-cost breakdown, and paying the bill from that money requires no further entry.
 
-A top-up is a dated addition to the active pool and preserves the end date. Starting a new budget creates an independent 30-day window with its own allowance and fixed costs. On an early restart, the newest period covering today is active. Keep earlier balances and entry assignments in history. The new period starts with the newly entered allowance. Confirming budget deletion permanently removes the period and its assigned purchases, Savings transfers, top-ups and fixed costs in one transaction. Deletion uses the budget ID so overlapping periods and unassigned entries remain available.
+A top-up is a dated addition to the active pool and preserves the end date. Starting a new budget creates an independent window with its own allowance and fixed costs. On an early restart, the newest period covering today is active. Keep earlier balances and entry assignments in history. The new period starts with the newly entered allowance. Confirming budget deletion permanently removes the period and its assigned purchases, Savings transfers, top-ups and fixed costs in one transaction. Deletion uses the budget ID so overlapping periods and unassigned entries remain available.
 
 ## Rolling daily budget
 
@@ -22,10 +22,10 @@ For a date `d` in the period, sum only records assigned to that period. Every mo
 | Allowance for `d` | Divide that pool by days left, using whole paise. |
 | Today’s Remaining Budget (when `d` is today) | Allowance for `d` minus all everyday purchases **on** `d`. |
 | Spendable balance at the end of `d`, or live so far today | Pool used to set the allowance for `d` minus purchases on `d`. |
-| Projected allowance for the next day | Divide the spendable balance by the number of days **after** `d`, assuming no further activity. Omit the projection on day 30. |
+| Projected allowance for the next day | Divide the spendable balance by the number of days **after** `d`, assuming no further activity. Omit the projection on the final day. |
 | Saved this period | Sum of manual Savings transfers in the period. Total saved across periods is the sum of those transfers across the ledger. |
 
-A purchase reduces today’s remaining budget rupee for rupee. A Savings transfer reduces spendable funds by its full amount and spreads that reduction over the transfer day and the days still ahead. A top-up increases the same pool on its recorded date. A backdated correction changes the affected day and later balances. Recompute from the dated records after edits, deletion or Undo. Division remainders stay in the spendable pool. On day 30 the divisor is one.
+A purchase reduces today’s remaining budget rupee for rupee. A Savings transfer reduces spendable funds by its full amount and spreads that reduction over the transfer day and the days still ahead. A top-up increases the same pool on its recorded date. A backdated correction changes the affected day and later balances. Recompute from the dated records after edits, deletion or Undo. Division remainders stay in the spendable pool. On the final day the divisor is one.
 
 ### Acceptance example
 
@@ -71,7 +71,7 @@ Domain is pure Dart. Use a function for allowance calculations, pass the date an
 
 | Table | Stored facts | Rules |
 | --- | --- | --- |
-| Budget periods | Creation-ordered ID, display name, local start date, original allowance in paise | Require a nonblank name on creation and rename. Existing unnamed periods display their start date. Names can repeat. The ID owns ledger history and stays fixed through a rename. Derive the end date from the start date. |
+| Budget periods | Creation-ordered ID, display name, local start date, duration in days, original allowance in paise | Require a nonblank name on creation and rename. Existing unnamed periods display their start date. Names can repeat. The ID owns ledger history and stays fixed through a rename. Derive the end date from the start date and duration. Editing a duration recalculates the period from its original start. An edit must keep all assigned entries within the period. |
 | Fixed deductions | ID, period ID, bill label, amount in paise | Optional setup rows. Each amount is positive and their sum can use up to the full opening allowance. |
 | Expense tags | ID, label | Seed Food and Miscellaneous. Custom tags share their purchase behavior. |
 | Ledger entries | ID, period ID, local date, local time, kind, amount in paise, optional expense tag and note | Kinds are purchase, Savings transfer and top-up. A purchase requires a tag. A transfer or top-up is identified by its kind. Amounts are positive. |

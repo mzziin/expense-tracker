@@ -11,6 +11,8 @@ class Periods extends Table {
   TextColumn get start => text()();
   TextColumn get name => text().nullable()();
   IntColumn get allowance => integer()();
+  IntColumn get durationDays =>
+      integer().withDefault(const Constant(BudgetPeriod.defaultDurationDays))();
 }
 
 class Bills extends Table {
@@ -62,7 +64,7 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
       );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -77,6 +79,7 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.addColumn(periods, periods.name);
+      if (from < 3) await m.addColumn(periods, periods.durationDays);
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -126,6 +129,7 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
                 .map((cost) => FixedCost(cost.label, cost.amount))
                 .toList(),
             name: row.name,
+            durationDays: row.durationDays,
           ),
         )
         .toList();
@@ -138,7 +142,9 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
     required DateTime now,
     required int allowance,
     required List<FixedCost> fixedCosts,
+    int durationDays = BudgetPeriod.defaultDurationDays,
   }) => transaction(() async {
+    _validateDuration(now, durationDays);
     if (allowance <= 0 ||
         fixedCosts.any(
           (cost) => cost.amount <= 0 || cost.label.trim().isEmpty,
@@ -158,6 +164,7 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
         name: Value(_budgetName(name)),
         start: _localDate(now),
         allowance: allowance,
+        durationDays: Value(durationDays),
       ),
     );
     await batch(
@@ -175,11 +182,46 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
   });
 
   @override
-  Future<void> renamePeriod(int id, String name) async {
-    final updated = await (update(periods)..where((row) => row.id.equals(id)))
-        .write(PeriodsCompanion(name: Value(_budgetName(name))));
-    if (updated == 0) {
+  Future<void> updatePeriod({
+    required int id,
+    required String name,
+    required int durationDays,
+  }) => transaction(() async {
+    final periodQuery = select(periods)..where((row) => row.id.equals(id));
+    final period = await periodQuery.getSingleOrNull();
+    if (period == null) {
       throw const FormatException('This budget no longer exists.');
+    }
+    final start = DateTime.parse(period.start);
+    _validateDuration(start, durationDays);
+    if (durationDays < period.durationDays) {
+      final end = _localDate(BudgetPeriod.endDate(start, durationDays));
+      final laterEntries = select(records)
+        ..where(
+          (row) =>
+              row.periodId.equals(id) &
+              row.timestamp.substr(1, 10).isBiggerThanValue(end),
+        )
+        ..limit(1);
+      if (await laterEntries.getSingleOrNull() != null) {
+        throw const FormatException(
+          'Choose an end date that includes all recorded budget entries.',
+        );
+      }
+    }
+    await (update(periods)..where((row) => row.id.equals(id))).write(
+      PeriodsCompanion(
+        name: Value(_budgetName(name)),
+        durationDays: Value(durationDays),
+      ),
+    );
+  });
+
+  void _validateDuration(DateTime start, int days) {
+    if (!BudgetPeriod.validDuration(start, days)) {
+      throw const FormatException(
+        'Enter a positive number of days within the calendar range.',
+      );
     }
   }
 
@@ -238,11 +280,27 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
   }
 
   @override
-  Future<void> restoreEntry(LedgerEntry entry) async {
-    await into(
-      records,
-    ).insert(_record(entry, entry.periodId), mode: InsertMode.insertOrIgnore);
-  }
+  Future<void> restoreEntry(LedgerEntry entry) => transaction(() async {
+    final periodId = entry.periodId;
+    if (periodId != null) {
+      final period = await (select(
+        periods,
+      )..where((row) => row.id.equals(periodId))).getSingleOrNull();
+      if (period == null ||
+          civilDay(entry.at).isAfter(
+            BudgetPeriod.endDate(
+              DateTime.parse(period.start),
+              period.durationDays,
+            ),
+          )) {
+        throw const FormatException(
+          'The entry date is outside its budget period.',
+        );
+      }
+    }
+    await into(records)
+        .insert(_record(entry, periodId), mode: InsertMode.insertOrIgnore);
+  });
 
   @override
   Future<int> addTag(String label) => transaction(() async {

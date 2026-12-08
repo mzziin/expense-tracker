@@ -245,8 +245,16 @@ void main() {
       addTearDown(database.close);
       final before = await database.watch().first;
       expect(before.periods.single.name, isNull);
-      await expectLater(database.renamePeriod(7, '  '), throwsFormatException);
-      await database.renamePeriod(7, ' Campus allowance ');
+      expect(before.periods.single.durationDays, 30);
+      await expectLater(
+        database.updatePeriod(id: 7, name: '  ', durationDays: 30),
+        throwsFormatException,
+      );
+      await database.updatePeriod(
+        id: 7,
+        name: ' Campus allowance ',
+        durationDays: 30,
+      );
       final after = await database.watch().first;
       final period = after.periods.single;
       expect(period.id, 7);
@@ -257,6 +265,79 @@ void main() {
         DailyBudget.calculate(period, period.start, after.entries).remaining,
         8000,
       );
+    },
+  );
+
+  test(
+    'custom windows recalculate limits and keep recorded dates in range',
+    () async {
+      final database = LedgerDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final start = DateTime(2026, 12, 30, 12);
+      final nextDay = DateTime(2026, 12, 31, 12);
+      Future<void> create(int days) => database.startPeriod(
+        operationId: 'custom',
+        name: 'Holiday',
+        now: start,
+        allowance: 120000,
+        fixedCosts: const [],
+        durationDays: days,
+      );
+      await expectLater(create(0), throwsFormatException);
+      await expectLater(create(999999999), throwsFormatException);
+      await create(4);
+      var ledger = await database.watch().first;
+      final period = ledger.periods.single;
+      expect(period.end, DateTime.utc(2027, 1, 2));
+      expect(DailyBudget.calculate(period, start, []).opening, 30000);
+      final entry = LedgerEntry(
+        id: 'purchase',
+        kind: EntryKind.purchase,
+        amount: 15000,
+        at: nextDay,
+        tagId: ledger.tags.first.id,
+      );
+      await database.saveEntry(entry, nextDay);
+      Future<void> resize(int days) => database.updatePeriod(
+        id: period.id,
+        name: 'Holiday',
+        durationDays: days,
+      );
+      await expectLater(resize(1), throwsFormatException);
+      expect((await database.watch().first).periods.single.durationDays, 4);
+      await resize(2);
+      ledger = await database.watch().first;
+      final shortened = ledger.periods.single;
+      final finalDay = DailyBudget.calculate(
+        shortened,
+        nextDay,
+        ledger.entries,
+      );
+      expect(shortened.end, civilDay(nextDay));
+      expect(finalDay.daysLeft, 1);
+      expect(finalDay.remaining, 105000);
+      expect(finalDay.nextDay, isNull);
+      expect(ledger.entries.single.periodId, period.id);
+
+      await resize(6);
+      ledger = await database.watch().first;
+      final extended = ledger.periods.single;
+      expect(extended.end, DateTime.utc(2027, 1, 4));
+      expect(
+        DailyBudget.calculate(extended, nextDay, ledger.entries).remaining,
+        9000,
+      );
+
+      final savedEntry = ledger.entries.single;
+      await database.deleteEntry(savedEntry.id);
+      await resize(1);
+      await expectLater(
+        database.restoreEntry(savedEntry),
+        throwsFormatException,
+      );
+      ledger = await database.watch().first;
+      expect(ledger.periods.single.end, civilDay(start));
+      expect(ledger.entries, isEmpty);
     },
   );
 

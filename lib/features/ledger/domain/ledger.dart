@@ -10,6 +10,7 @@ class BudgetPeriod {
     this.allowance,
     this.fixedCosts, {
     this.name,
+    this.durationDays = defaultDurationDays,
   });
 
   final int id;
@@ -17,8 +18,18 @@ class BudgetPeriod {
   final int allowance;
   final List<FixedCost> fixedCosts;
   final String? name;
+  final int durationDays;
 
-  DateTime get end => civilDay(start).add(const Duration(days: 29));
+  static const defaultDurationDays = 30;
+
+  static bool validDuration(DateTime start, int days) =>
+      days > 0 &&
+      days <= DateTime.utc(9999, 12, 31).difference(civilDay(start)).inDays + 1;
+
+  static DateTime endDate(DateTime start, int days) =>
+      civilDay(start).add(Duration(days: days - 1));
+
+  DateTime get end => endDate(start, durationDays);
 
   bool covers(DateTime date) {
     final day = civilDay(date);
@@ -155,9 +166,14 @@ abstract interface class LedgerRepository {
     required DateTime now,
     required int allowance,
     required List<FixedCost> fixedCosts,
+    int durationDays = BudgetPeriod.defaultDurationDays,
   });
 
-  Future<void> renamePeriod(int id, String name);
+  Future<void> updatePeriod({
+    required int id,
+    required String name,
+    required int durationDays,
+  });
   Future<void> deletePeriod(int id);
   Future<void> saveEntry(LedgerEntry entry, DateTime now);
   Future<void> deleteEntry(String id);

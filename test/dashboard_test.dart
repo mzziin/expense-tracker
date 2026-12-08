@@ -182,18 +182,36 @@ void main() {
     expect(find.text('Purchase from previous budget'), findsOneWidget);
     expect(find.text('₹120'), findsNothing);
     expect(find.textContaining('Current allowance'), findsNothing);
-    final renameBudget = find.byTooltip('Rename budget');
+    final renameBudget = find.byTooltip('Edit budget');
     await tester.ensureVisible(renameBudget);
     await tester.pumpAndSettle();
     await tester.tap(renameBudget);
     await tester.pumpAndSettle();
     expect(find.text('Previous allowance'), findsWidgets);
-    await tester.enterText(find.byType(TextFormField), '  Campus allowance  ');
-    await tester.tap(find.text('Save name'));
+    final budgetName = find.widgetWithText(TextField, 'Budget name');
+    final duration = find.widgetWithText(TextField, 'Duration (days)');
+    await tester.enterText(budgetName, '  Campus allowance  ');
+    await tester.enterText(duration, '0');
+    await tester.tap(find.text('Save budget'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Enter a positive whole number'),
+      findsOneWidget,
+    );
+    await tester.enterText(duration, '20');
+    await tester.tap(find.text('Save budget'));
     await tester.pump();
     await settleLedger();
     expect(find.text('Campus allowance'), findsOneWidget);
     expect(find.textContaining('Campus allowance ·'), findsOneWidget);
+    expect(find.text('10 days left'), findsOneWidget);
+    expect(find.text('₹275'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      closeTo(275 / 300, .001),
+    );
     expect(find.text('Daily spending · ₹25'), findsOneWidget);
 
     final addCategory = find.byTooltip('Add category');

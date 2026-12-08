@@ -62,6 +62,18 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _durationDaysMeta = const VerificationMeta(
+    'durationDays',
+  );
+  @override
+  late final GeneratedColumn<int> durationDays = GeneratedColumn<int>(
+    'duration_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(BudgetPeriod.defaultDurationDays),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -69,6 +81,7 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     start,
     name,
     allowance,
+    durationDays,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -118,6 +131,15 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     } else if (isInserting) {
       context.missing(_allowanceMeta);
     }
+    if (data.containsKey('duration_days')) {
+      context.handle(
+        _durationDaysMeta,
+        durationDays.isAcceptableOrUnknown(
+          data['duration_days']!,
+          _durationDaysMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -147,6 +169,10 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
         DriftSqlType.int,
         data['${effectivePrefix}allowance'],
       )!,
+      durationDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_days'],
+      )!,
     );
   }
 
@@ -162,12 +188,14 @@ class Period extends DataClass implements Insertable<Period> {
   final String start;
   final String? name;
   final int allowance;
+  final int durationDays;
   const Period({
     required this.id,
     required this.operationId,
     required this.start,
     this.name,
     required this.allowance,
+    required this.durationDays,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -179,6 +207,7 @@ class Period extends DataClass implements Insertable<Period> {
       map['name'] = Variable<String>(name);
     }
     map['allowance'] = Variable<int>(allowance);
+    map['duration_days'] = Variable<int>(durationDays);
     return map;
   }
 
@@ -189,6 +218,7 @@ class Period extends DataClass implements Insertable<Period> {
       start: Value(start),
       name: name == null && nullToAbsent ? const Value.absent() : Value(name),
       allowance: Value(allowance),
+      durationDays: Value(durationDays),
     );
   }
 
@@ -203,6 +233,7 @@ class Period extends DataClass implements Insertable<Period> {
       start: serializer.fromJson<String>(json['start']),
       name: serializer.fromJson<String?>(json['name']),
       allowance: serializer.fromJson<int>(json['allowance']),
+      durationDays: serializer.fromJson<int>(json['durationDays']),
     );
   }
   @override
@@ -214,6 +245,7 @@ class Period extends DataClass implements Insertable<Period> {
       'start': serializer.toJson<String>(start),
       'name': serializer.toJson<String?>(name),
       'allowance': serializer.toJson<int>(allowance),
+      'durationDays': serializer.toJson<int>(durationDays),
     };
   }
 
@@ -223,12 +255,14 @@ class Period extends DataClass implements Insertable<Period> {
     String? start,
     Value<String?> name = const Value.absent(),
     int? allowance,
+    int? durationDays,
   }) => Period(
     id: id ?? this.id,
     operationId: operationId ?? this.operationId,
     start: start ?? this.start,
     name: name.present ? name.value : this.name,
     allowance: allowance ?? this.allowance,
+    durationDays: durationDays ?? this.durationDays,
   );
   Period copyWithCompanion(PeriodsCompanion data) {
     return Period(
@@ -239,6 +273,9 @@ class Period extends DataClass implements Insertable<Period> {
       start: data.start.present ? data.start.value : this.start,
       name: data.name.present ? data.name.value : this.name,
       allowance: data.allowance.present ? data.allowance.value : this.allowance,
+      durationDays: data.durationDays.present
+          ? data.durationDays.value
+          : this.durationDays,
     );
   }
 
@@ -249,13 +286,15 @@ class Period extends DataClass implements Insertable<Period> {
           ..write('operationId: $operationId, ')
           ..write('start: $start, ')
           ..write('name: $name, ')
-          ..write('allowance: $allowance')
+          ..write('allowance: $allowance, ')
+          ..write('durationDays: $durationDays')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, operationId, start, name, allowance);
+  int get hashCode =>
+      Object.hash(id, operationId, start, name, allowance, durationDays);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -264,7 +303,8 @@ class Period extends DataClass implements Insertable<Period> {
           other.operationId == this.operationId &&
           other.start == this.start &&
           other.name == this.name &&
-          other.allowance == this.allowance);
+          other.allowance == this.allowance &&
+          other.durationDays == this.durationDays);
 }
 
 class PeriodsCompanion extends UpdateCompanion<Period> {
@@ -273,12 +313,14 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
   final Value<String> start;
   final Value<String?> name;
   final Value<int> allowance;
+  final Value<int> durationDays;
   const PeriodsCompanion({
     this.id = const Value.absent(),
     this.operationId = const Value.absent(),
     this.start = const Value.absent(),
     this.name = const Value.absent(),
     this.allowance = const Value.absent(),
+    this.durationDays = const Value.absent(),
   });
   PeriodsCompanion.insert({
     this.id = const Value.absent(),
@@ -286,6 +328,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     required String start,
     this.name = const Value.absent(),
     required int allowance,
+    this.durationDays = const Value.absent(),
   }) : operationId = Value(operationId),
        start = Value(start),
        allowance = Value(allowance);
@@ -295,6 +338,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Expression<String>? start,
     Expression<String>? name,
     Expression<int>? allowance,
+    Expression<int>? durationDays,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -302,6 +346,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
       if (start != null) 'start': start,
       if (name != null) 'name': name,
       if (allowance != null) 'allowance': allowance,
+      if (durationDays != null) 'duration_days': durationDays,
     });
   }
 
@@ -311,6 +356,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Value<String>? start,
     Value<String?>? name,
     Value<int>? allowance,
+    Value<int>? durationDays,
   }) {
     return PeriodsCompanion(
       id: id ?? this.id,
@@ -318,6 +364,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
       start: start ?? this.start,
       name: name ?? this.name,
       allowance: allowance ?? this.allowance,
+      durationDays: durationDays ?? this.durationDays,
     );
   }
 
@@ -339,6 +386,9 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     if (allowance.present) {
       map['allowance'] = Variable<int>(allowance.value);
     }
+    if (durationDays.present) {
+      map['duration_days'] = Variable<int>(durationDays.value);
+    }
     return map;
   }
 
@@ -349,7 +399,8 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
           ..write('operationId: $operationId, ')
           ..write('start: $start, ')
           ..write('name: $name, ')
-          ..write('allowance: $allowance')
+          ..write('allowance: $allowance, ')
+          ..write('durationDays: $durationDays')
           ..write(')'))
         .toString();
   }
@@ -1328,6 +1379,7 @@ typedef $$PeriodsTableCreateCompanionBuilder = PeriodsCompanion Function({
   required String start,
   Value<String?> name,
   required int allowance,
+  Value<int> durationDays,
 });
 typedef $$PeriodsTableUpdateCompanionBuilder = PeriodsCompanion Function({
   Value<int> id,
@@ -1335,6 +1387,7 @@ typedef $$PeriodsTableUpdateCompanionBuilder = PeriodsCompanion Function({
   Value<String> start,
   Value<String?> name,
   Value<int> allowance,
+  Value<int> durationDays,
 });
 
 final class $$PeriodsTableReferences
@@ -1411,6 +1464,11 @@ class $$PeriodsTableFilterComposer
 
   ColumnFilters<int> get allowance => $composableBuilder(
     column: $table.allowance,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationDays => $composableBuilder(
+    column: $table.durationDays,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1498,6 +1556,11 @@ class $$PeriodsTableOrderingComposer
     column: $table.allowance,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get durationDays => $composableBuilder(
+    column: $table.durationDays,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PeriodsTableAnnotationComposer
@@ -1525,6 +1588,11 @@ class $$PeriodsTableAnnotationComposer
 
   GeneratedColumn<int> get allowance =>
       $composableBuilder(column: $table.allowance, builder: (column) => column);
+
+  GeneratedColumn<int> get durationDays => $composableBuilder(
+    column: $table.durationDays,
+    builder: (column) => column,
+  );
 
   Expression<T> billsRefs<T extends Object>(
     Expression<T> Function($$BillsTableAnnotationComposer a) f,
@@ -1610,12 +1678,14 @@ class $$PeriodsTableTableManager
                 Value<String> start = const Value.absent(),
                 Value<String?> name = const Value.absent(),
                 Value<int> allowance = const Value.absent(),
+                Value<int> durationDays = const Value.absent(),
               }) => PeriodsCompanion(
                 id: id,
                 operationId: operationId,
                 start: start,
                 name: name,
                 allowance: allowance,
+                durationDays: durationDays,
               ),
           createCompanionCallback:
               ({
@@ -1624,12 +1694,14 @@ class $$PeriodsTableTableManager
                 required String start,
                 Value<String?> name = const Value.absent(),
                 required int allowance,
+                Value<int> durationDays = const Value.absent(),
               }) => PeriodsCompanion.insert(
                 id: id,
                 operationId: operationId,
                 start: start,
                 name: name,
                 allowance: allowance,
+                durationDays: durationDays,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -12,6 +12,8 @@ import '../../../design/expense_motion.dart';
 import '../domain/ledger.dart';
 import 'entry_sheet.dart';
 import 'balance_card.dart';
+import 'budget_duration_field.dart';
+import 'budget_editor_dialog.dart';
 import 'name_dialog.dart';
 
 String money(int paise) {
@@ -120,20 +122,27 @@ class _DashboardState extends ConsumerState<Dashboard>
     }
   }
 
-  Future<void> _renameBudget(BudgetPeriod period) async {
-    final name = await showNameDialog(
+  Future<void> _editBudget(BudgetPeriod period) async {
+    final repository = ref.read(repositoryProvider);
+    final days = await showBudgetEditor(
       context,
-      title: 'Rename budget',
-      label: 'Budget name',
-      action: 'Save name',
-      initialName: _budgetTitle(period),
+      period,
+      _budgetTitle(period),
+      (name, durationDays) => repository.updatePeriod(
+        id: period.id,
+        name: name,
+        durationDays: durationDays,
+      ),
     );
-    if (name == null || !mounted) return;
-    try {
-      await ref.read(repositoryProvider).renamePeriod(period.id, name);
-    } catch (error) {
-      if (mounted) showFailure(context, error);
-    }
+    if (!mounted || days == null) return;
+    final end = BudgetPeriod.endDate(period.start, days);
+    setState(() {
+      if (end.isBefore(today)) historyPeriod = period.id;
+      if (selected.isAfter(end) &&
+          (period.covers(selected) || selected == today)) {
+        selected = end;
+      }
+    });
   }
 
   Future<void> _deleteBudget(BudgetPeriod period) async {
@@ -340,10 +349,10 @@ class _DashboardState extends ConsumerState<Dashboard>
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Rename budget',
+                          tooltip: 'Edit budget',
                           onPressed: deletingBudget
                               ? null
-                              : () => _renameBudget(balancePeriod),
+                              : () => _editBudget(balancePeriod),
                           icon: const Icon(Icons.edit_outlined, size: 20),
                         ),
                       ],
@@ -372,7 +381,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                         backgroundColor: ExpenseColors.ink,
                         foregroundColor: ExpenseColors.surface,
                       ),
-                      child: const Text('Start 30-day budget'),
+                      child: const Text('Start budget'),
                     ),
                   ] else ...[
                     const SizedBox(height: 8),
@@ -456,8 +465,11 @@ class _DashboardState extends ConsumerState<Dashboard>
                         Text('${money(budget.pool)} spendable'),
                         Text(
                           balanceDay == today
-                              ? '${budget.daysLeft} days left'
+                              ? '${budget.daysLeft} ${budget.daysLeft == 1 ? 'day' : 'days'} left'
                               : 'Period ended',
+                        ),
+                        Text(
+                          'Ends ${DateFormat.yMMMd().format(balancePeriod!.end)}',
                         ),
                         Text('${money(budget.saved)} saved this period'),
                       ],
@@ -844,15 +856,20 @@ class BudgetSetup extends ConsumerStatefulWidget {
 class _BudgetSetupState extends ConsumerState<BudgetSetup> {
   final budgetName = TextEditingController();
   final allowance = TextEditingController();
+  final duration = TextEditingController(
+    text: '${BudgetPeriod.defaultDurationDays}',
+  );
   final bills = <(TextEditingController, TextEditingController)>[];
   final operationId = const Uuid().v4();
   bool saving = false;
+  bool validateDuration = false;
   String? error;
 
   @override
   void dispose() {
     budgetName.dispose();
     allowance.dispose();
+    duration.dispose();
     for (final (name, amount) in bills) {
       name.dispose();
       amount.dispose();
@@ -861,17 +878,22 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
   }
 
   Future<void> _save() async {
+    final now = DateTime.now();
+    final days = parseBudgetDuration(duration.text, now);
     setState(() {
-      saving = true;
+      validateDuration = true;
+      saving = days != null;
       error = null;
     });
+    if (days == null) return;
     try {
       await ref
           .read(repositoryProvider)
           .startPeriod(
             operationId: operationId,
             name: budgetName.text,
-            now: DateTime.now(),
+            now: now,
+            durationDays: days,
             allowance: parsePaise(allowance.text) ?? 0,
             fixedCosts: [
               for (final (name, amount) in bills)
@@ -893,6 +915,8 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
 
   @override
   Widget build(BuildContext context) {
+    final start = civilDay(DateTime.now());
+    final days = parseBudgetDuration(duration.text, start);
     final pool =
         (parsePaise(allowance.text) ?? 0) -
         bills.fold<int>(
@@ -912,12 +936,16 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Day one allowance'),
-                    BalanceAmount(money(pool ~/ 30), compact: true),
+                    BalanceAmount(
+                      days == null ? '₹—' : money(pool ~/ days),
+                      compact: true,
+                    ),
                     const SizedBox(height: 10),
                     Text('${money(pool)} spendable'),
-                    Text(
-                      '${DateFormat.MMMd().format(DateTime.now())} – ${DateFormat.MMMd().format(civilDay(DateTime.now()).add(const Duration(days: 29)))}',
-                    ),
+                    if (days != null)
+                      Text(
+                        '${DateFormat.MMMd().format(start)} – ${DateFormat.MMMd().format(BudgetPeriod.endDate(start, days))}',
+                      ),
                   ],
                 ),
               ),
@@ -939,6 +967,14 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                   labelText: 'Allowance received',
                   prefixText: '₹ ',
                 ),
+              ),
+              const SizedBox(height: ExpenseSpace.gap),
+              BudgetDurationField(
+                controller: duration,
+                start: start,
+                validate: validateDuration,
+                enabled: !saving,
+                onChanged: (_) => setState(() => error = null),
               ),
               AnimatedSize(
                 alignment: Alignment.topCenter,
@@ -1019,7 +1055,7 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
               const SizedBox(height: ExpenseSpace.section),
               FilledButton(
                 onPressed: saving ? null : _save,
-                child: const Text('Start 30-day budget'),
+                child: const Text('Start budget'),
               ),
             ],
           ),
