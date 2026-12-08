@@ -290,6 +290,20 @@ void main() {
       final period = ledger.periods.single;
       expect(period.end, DateTime.utc(2027, 1, 2));
       expect(DailyBudget.calculate(period, start, []).opening, 30000);
+      await expectLater(
+        database.saveEntry(
+          LedgerEntry(
+            id: 'outside-selected-period',
+            kind: EntryKind.purchase,
+            amount: 1000,
+            at: start.subtract(const Duration(days: 1)),
+            periodId: period.id,
+            tagId: ledger.tags.first.id,
+          ),
+          start,
+        ),
+        throwsFormatException,
+      );
       final entry = LedgerEntry(
         id: 'purchase',
         kind: EntryKind.purchase,

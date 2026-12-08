@@ -18,6 +18,7 @@ class EntrySheet extends ConsumerStatefulWidget {
     required this.tags,
     required this.date,
     this.initialTag,
+    this.selectedBudget,
     this.entry,
     this.kind,
   });
@@ -25,6 +26,7 @@ class EntrySheet extends ConsumerStatefulWidget {
   final List<ExpenseTag> tags;
   final DateTime date;
   final int? initialTag;
+  final BudgetPeriod? selectedBudget;
   final LedgerEntry? entry;
   final EntryKind? kind;
 
@@ -100,6 +102,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
               id: id,
               kind: kind,
               amount: paise,
+              periodId: widget.selectedBudget?.id,
               at: kind == EntryKind.topUp ? now : timestamp,
               tagId: kind == EntryKind.purchase ? tagId : null,
               note: note.text.trim().isEmpty ? null : note.text.trim(),
@@ -293,6 +296,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                                       final day = await chooseDate(
                                         context,
                                         timestamp,
+                                        budget: widget.selectedBudget,
                                       );
                                       if (day == null || !mounted) return;
                                       final now = DateTime.now();

@@ -139,11 +139,23 @@ void main() {
     expect(find.text('20 days left'), findsOneWidget);
     expect(find.text('Daily spending · ₹25'), findsOneWidget);
     expect(find.text('Top up'), findsNothing);
+    await tester.tap(find.text('Add expense'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '1'));
+    await tester.tap(find.widgetWithText(FilledButton, '0'));
+    await tester.pump();
+    await tester.tap(find.text('Save expense'));
+    await tester.pump();
+    await settleLedger();
+    expect(find.text('₹115'), findsOneWidget);
+    expect(find.text('Daily spending · ₹35'), findsOneWidget);
+
     await switchBudget('October allowance');
     expect(find.text('₹900'), findsOneWidget);
     expect(find.text('Period ended'), findsOneWidget);
     await switchBudget('Current allowance');
     expect(find.text('₹200'), findsOneWidget);
+    expect(find.text('Daily spending · ₹0'), findsOneWidget);
     expect(find.text('30 days left'), findsOneWidget);
     expect(find.text('Top up'), findsOneWidget);
 
@@ -210,8 +222,8 @@ void main() {
     await tester.pump();
     await settleLedger();
     expect(find.text('Budget deleted'), findsOneWidget);
-    expect(find.text('₹125'), findsOneWidget);
-    expect(find.text('Daily spending · ₹25'), findsOneWidget);
+    expect(find.text('₹115'), findsOneWidget);
+    expect(find.text('Daily spending · ₹35'), findsOneWidget);
     expect(find.text('Purchase from previous budget'), findsOneWidget);
     expect(find.text('₹120'), findsNothing);
     expect(find.textContaining('Current allowance'), findsNothing);
@@ -239,14 +251,14 @@ void main() {
     expect(find.byTooltip('Edit budget'), findsOneWidget);
     expect(find.textContaining('Campus allowance ·'), findsOneWidget);
     expect(find.text('10 days left'), findsOneWidget);
-    expect(find.text('₹275'), findsOneWidget);
+    expect(find.text('₹265'), findsOneWidget);
     expect(
       tester
           .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
           .value,
-      closeTo(275 / 300, .001),
+      closeTo(265 / 300, .001),
     );
-    expect(find.text('Daily spending · ₹25'), findsOneWidget);
+    expect(find.text('Daily spending · ₹35'), findsOneWidget);
 
     final addCategory = find.byTooltip('Add category');
     await tester.ensureVisible(addCategory);

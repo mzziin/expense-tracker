@@ -97,6 +97,11 @@ class _DashboardState extends ConsumerState<Dashboard>
     LedgerEntry? entry,
     EntryKind? kind,
   }) async {
+    final selectedBudget = entry == null && kind != EntryKind.topUp
+        ? ledger.periods
+              .where((period) => period.id == historyPeriod)
+              .firstOrNull
+        : null;
     final usedTag = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
@@ -105,6 +110,7 @@ class _DashboardState extends ConsumerState<Dashboard>
       builder: (_) => EntrySheet(
         tags: ledger.tags,
         date: selected,
+        selectedBudget: selectedBudget,
         initialTag: tag ?? lastTag ?? ledger.tags.firstOrNull?.id,
         entry: entry,
         kind: kind,
@@ -824,15 +830,32 @@ class _DashboardState extends ConsumerState<Dashboard>
       };
 }
 
-Future<DateTime?> chooseDate(BuildContext context, DateTime selected) {
-  final now = DateTime.now();
+Future<DateTime?> chooseDate(
+  BuildContext context,
+  DateTime selected, {
+  BudgetPeriod? budget,
+}) {
+  final today = civilDay(DateTime.now());
+  final firstDate = budget == null
+      ? DateTime.utc(1900)
+      : civilDay(budget.start);
+  final lastDate = budget != null && budget.end.isBefore(today)
+      ? budget.end
+      : today;
+  if (lastDate.isBefore(firstDate)) return Future.value(null);
+  final day = civilDay(selected);
+  final initialDate = day.isBefore(firstDate)
+      ? firstDate
+      : day.isAfter(lastDate)
+      ? lastDate
+      : day;
   return showDialog<DateTime>(
     context: context,
     animationStyle: ExpenseMotion.overlay(context),
     builder: (_) => DatePickerDialog(
-      initialDate: selected,
-      firstDate: DateTime(1900),
-      lastDate: now,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
     ),
   );
 }

@@ -239,29 +239,42 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
   });
 
   @override
-  Future<void> saveEntry(LedgerEntry entry, DateTime now) => transaction(
-    () async {
-      entry.validate(now);
-      final snapshot = Ledger(await _loadPeriods(), const [], const []);
-      final prior = await (select(
-        records,
-      )..where((r) => r.id.equals(entry.id))).getSingleOrNull();
-      final oldPeriodId = prior?.periodId;
-      final previous = snapshot.periods
-          .where((period) => period.id == oldPeriodId)
-          .firstOrNull;
-      final periodId = entry.kind == EntryKind.topUp
-          ? prior?.periodId ?? snapshot.periodFor(now)?.id
-          : previous != null && previous.covers(entry.at)
-          ? previous.id
-          : snapshot.periodFor(entry.at)?.id;
-      if (entry.kind == EntryKind.topUp &&
-          (periodId == null || civilDay(entry.at) != civilDay(now))) {
-        throw const FormatException('Start an active budget to add a top-up.');
-      }
-      await into(records).insertOnConflictUpdate(_record(entry, periodId));
-    },
-  );
+  Future<void> saveEntry(LedgerEntry entry, DateTime now) =>
+      transaction(() async {
+        entry.validate(now);
+        final snapshot = Ledger(await _loadPeriods(), const [], const []);
+        final prior = await (select(
+          records,
+        )..where((r) => r.id.equals(entry.id))).getSingleOrNull();
+        final oldPeriodId = prior?.periodId;
+        final previous = snapshot.periods
+            .where((period) => period.id == oldPeriodId)
+            .firstOrNull;
+        final int? periodId;
+        if (entry.kind == EntryKind.topUp) {
+          periodId = oldPeriodId ?? snapshot.periodFor(now)?.id;
+          if (periodId == null || civilDay(entry.at) != civilDay(now)) {
+            throw const FormatException(
+              'Start an active budget to add a top-up.',
+            );
+          }
+        } else if (prior == null && entry.periodId != null) {
+          final requested = snapshot.periods
+              .where((period) => period.id == entry.periodId)
+              .firstOrNull;
+          if (requested == null || !requested.covers(entry.at)) {
+            throw const FormatException(
+              'Choose a date within the selected budget.',
+            );
+          }
+          periodId = requested.id;
+        } else {
+          periodId = previous != null && previous.covers(entry.at)
+              ? previous.id
+              : snapshot.periodFor(entry.at)?.id;
+        }
+        await into(records).insertOnConflictUpdate(_record(entry, periodId));
+      });
 
   RecordsCompanion _record(LedgerEntry entry, int? periodId) =>
       RecordsCompanion.insert(
