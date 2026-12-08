@@ -12,6 +12,7 @@ import '../../../design/expense_motion.dart';
 import '../domain/ledger.dart';
 import 'entry_sheet.dart';
 import 'balance_card.dart';
+import 'name_dialog.dart';
 
 String money(int paise) {
   final absolute = paise.abs();
@@ -20,6 +21,9 @@ String money(int paise) {
   return '${paise < 0 ? '−' : ''}₹$rupees'
       '${fraction == 0 ? '' : '.${fraction.toString().padLeft(2, '0')}'}';
 }
+
+String _budgetTitle(BudgetPeriod period) =>
+    period.name ?? 'Budget from ${DateFormat.yMMMd().format(period.start)}';
 
 void showFailure(BuildContext context, Object error) {
   ScaffoldMessenger.of(context).showSnackBar(
@@ -106,6 +110,32 @@ class _DashboardState extends ConsumerState<Dashboard>
     if (usedTag != null && mounted) setState(() => lastTag = usedTag);
   }
 
+  Future<void> _addCategory() async {
+    final name = await showCategoryNameDialog(context);
+    if (name == null || !mounted) return;
+    try {
+      await ref.read(repositoryProvider).addTag(name);
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    }
+  }
+
+  Future<void> _renameBudget(BudgetPeriod period) async {
+    final name = await showNameDialog(
+      context,
+      title: 'Rename budget',
+      label: 'Budget name',
+      action: 'Save name',
+      initialName: _budgetTitle(period),
+    );
+    if (name == null || !mounted) return;
+    try {
+      await ref.read(repositoryProvider).renamePeriod(period.id, name);
+    } catch (error) {
+      if (mounted) showFailure(context, error);
+    }
+  }
+
   Future<void> _deleteBudget(BudgetPeriod period) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -113,7 +143,7 @@ class _DashboardState extends ConsumerState<Dashboard>
       builder: (context) => AlertDialog(
         title: const Text('Delete budget?'),
         content: Text(
-          'Delete the budget from ${DateFormat.yMMMd().format(period.start)} '
+          'Delete “${_budgetTitle(period)}” from ${DateFormat.yMMMd().format(period.start)} '
           'to ${DateFormat.yMMMd().format(period.end)}? This permanently '
           'deletes its expenses, Savings transfers, top-ups and fixed costs.',
         ),
@@ -298,6 +328,26 @@ class _DashboardState extends ConsumerState<Dashboard>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (balancePeriod != null)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _budgetTitle(balancePeriod),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Rename budget',
+                          onPressed: deletingBudget
+                              ? null
+                              : () => _renameBudget(balancePeriod),
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                        ),
+                      ],
+                    ),
                   Text(
                     DateFormat('EEE, MMM d').format(balanceDay).toUpperCase(),
                     style: const TextStyle(
@@ -457,7 +507,11 @@ class _DashboardState extends ConsumerState<Dashboard>
                       (item) => DropdownMenuItem(
                         value: item.id,
                         child: Text(
-                          'Budget ${item.id} · ${DateFormat.MMMd().format(item.start)}',
+                          item.name == null
+                              ? _budgetTitle(item)
+                              : '${item.name} · ${DateFormat.MMMd().format(item.start)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     )
@@ -489,7 +543,21 @@ class _DashboardState extends ConsumerState<Dashboard>
                     ),
                 ],
               ),
-            Text('Categories', style: Theme.of(context).textTheme.titleLarge),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Categories',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Add category',
+                  onPressed: _addCategory,
+                  icon: const Icon(Icons.add, size: 20),
+                ),
+              ],
+            ),
             const SizedBox(height: 10),
             LayoutBuilder(
               builder: (context, constraints) {
@@ -774,6 +842,7 @@ class BudgetSetup extends ConsumerStatefulWidget {
 }
 
 class _BudgetSetupState extends ConsumerState<BudgetSetup> {
+  final budgetName = TextEditingController();
   final allowance = TextEditingController();
   final bills = <(TextEditingController, TextEditingController)>[];
   final operationId = const Uuid().v4();
@@ -782,6 +851,7 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
 
   @override
   void dispose() {
+    budgetName.dispose();
     allowance.dispose();
     for (final (name, amount) in bills) {
       name.dispose();
@@ -800,6 +870,7 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
           .read(repositoryProvider)
           .startPeriod(
             operationId: operationId,
+            name: budgetName.text,
             now: DateTime.now(),
             allowance: parsePaise(allowance.text) ?? 0,
             fixedCosts: [
@@ -851,6 +922,13 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                 ),
               ),
               const SizedBox(height: ExpenseSpace.section),
+              TextField(
+                controller: budgetName,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Budget name'),
+              ),
+              const SizedBox(height: ExpenseSpace.gap),
               TextField(
                 controller: allowance,
                 keyboardType: const TextInputType.numberWithOptions(

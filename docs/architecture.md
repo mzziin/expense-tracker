@@ -71,7 +71,7 @@ Domain is pure Dart. Use a function for allowance calculations, pass the date an
 
 | Table | Stored facts | Rules |
 | --- | --- | --- |
-| Budget periods | Creation-ordered ID, local start date, original allowance in paise | Positive allowance. Derive the end date. A top-up is a separate dated record. |
+| Budget periods | Creation-ordered ID, display name, local start date, original allowance in paise | Require a nonblank name on creation and rename. Existing unnamed periods display their start date. Names can repeat. The ID owns ledger history and stays fixed through a rename. Derive the end date from the start date. |
 | Fixed deductions | ID, period ID, bill label, amount in paise | Optional setup rows. Each amount is positive and their sum can use up to the full opening allowance. |
 | Expense tags | ID, label | Seed Food and Miscellaneous. Custom tags share their purchase behavior. |
 | Ledger entries | ID, period ID, local date, local time, kind, amount in paise, optional expense tag and note | Kinds are purchase, Savings transfer and top-up. A purchase requires a tag. A transfer or top-up is identified by its kind. Amounts are positive. |

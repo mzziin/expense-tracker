@@ -9,6 +9,7 @@ class Periods extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get operationId => text().unique()();
   TextColumn get start => text()();
+  TextColumn get name => text().nullable()();
   IntColumn get allowance => integer()();
 }
 
@@ -61,7 +62,7 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
       );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -73,6 +74,9 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
           TagsCompanion.insert(label: 'Miscellaneous'),
         ]);
       });
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.addColumn(periods, periods.name);
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -121,6 +125,7 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
                 .where((cost) => cost.periodId == row.id)
                 .map((cost) => FixedCost(cost.label, cost.amount))
                 .toList(),
+            name: row.name,
           ),
         )
         .toList();
@@ -129,6 +134,7 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
   @override
   Future<void> startPeriod({
     required String operationId,
+    required String name,
     required DateTime now,
     required int allowance,
     required List<FixedCost> fixedCosts,
@@ -149,6 +155,7 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
     final id = await into(periods).insert(
       PeriodsCompanion.insert(
         operationId: operationId,
+        name: Value(_budgetName(name)),
         start: _localDate(now),
         allowance: allowance,
       ),
@@ -166,6 +173,21 @@ class LedgerDatabase extends _$LedgerDatabase implements LedgerRepository {
       ),
     );
   });
+
+  @override
+  Future<void> renamePeriod(int id, String name) async {
+    final updated = await (update(periods)..where((row) => row.id.equals(id)))
+        .write(PeriodsCompanion(name: Value(_budgetName(name))));
+    if (updated == 0) {
+      throw const FormatException('This budget no longer exists.');
+    }
+  }
+
+  String _budgetName(String value) {
+    final name = value.trim();
+    if (name.isEmpty) throw const FormatException('Enter a budget name.');
+    return name;
+  }
 
   @override
   Future<void> deletePeriod(int id) => transaction(() async {

@@ -4,12 +4,19 @@ DateTime civilDay(DateTime value) =>
     DateTime.utc(value.year, value.month, value.day);
 
 class BudgetPeriod {
-  const BudgetPeriod(this.id, this.start, this.allowance, this.fixedCosts);
+  const BudgetPeriod(
+    this.id,
+    this.start,
+    this.allowance,
+    this.fixedCosts, {
+    this.name,
+  });
 
   final int id;
   final DateTime start;
   final int allowance;
   final List<FixedCost> fixedCosts;
+  final String? name;
 
   DateTime get end => civilDay(start).add(const Duration(days: 29));
 
@@ -144,11 +151,13 @@ abstract interface class LedgerRepository {
 
   Future<void> startPeriod({
     required String operationId,
+    required String name,
     required DateTime now,
     required int allowance,
     required List<FixedCost> fixedCosts,
   });
 
+  Future<void> renamePeriod(int id, String name);
   Future<void> deletePeriod(int id);
   Future<void> saveEntry(LedgerEntry entry, DateTime now);
   Future<void> deleteEntry(String id);

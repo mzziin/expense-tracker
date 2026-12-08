@@ -11,6 +11,7 @@ void main() {
     final secondDay = DateTime(2026, 6, 11, 12);
     Future<void> start() => database.startPeriod(
       operationId: 'setup',
+      name: 'setup',
       now: firstDay,
       allowance: 800000,
       fixedCosts: const [FixedCost('Rent', 200000)],
@@ -92,6 +93,7 @@ void main() {
       final dayTwo = DateTime(2026, 12, 16, 12);
       await database.startPeriod(
         operationId: 'first',
+        name: 'first',
         now: dayOne,
         allowance: 300000,
         fixedCosts: const [],
@@ -118,6 +120,7 @@ void main() {
 
       await database.startPeriod(
         operationId: 'second',
+        name: 'second',
         now: dayTwo,
         allowance: 600000,
         fixedCosts: const [],
@@ -156,6 +159,7 @@ void main() {
       final dayBefore = now.subtract(const Duration(days: 1));
       Future<void> start(String id) => database.startPeriod(
         operationId: id,
+        name: id,
         now: now,
         allowance: 800000,
         fixedCosts: const [FixedCost('Rent', 200000)],
@@ -192,6 +196,67 @@ void main() {
         unorderedEquals(['unassigned-purchase', 'new-purchase']),
       );
       expect(after.tags.map((tag) => tag.id), before.tags.map((tag) => tag.id));
+    },
+  );
+
+  test(
+    'schema upgrade preserves old budgets and entries when renamed',
+    () async {
+      final database = LedgerDatabase(
+        NativeDatabase.memory(
+          setup: (db) {
+            db.execute("""
+          CREATE TABLE periods (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            operation_id TEXT NOT NULL UNIQUE,
+            start TEXT NOT NULL,
+            allowance INTEGER NOT NULL
+          );
+          CREATE TABLE bills (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            period_id INTEGER NOT NULL REFERENCES periods(id),
+            label TEXT NOT NULL,
+            amount INTEGER NOT NULL
+          );
+          CREATE TABLE tags (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            label TEXT NOT NULL UNIQUE
+          );
+          CREATE TABLE records (
+            id TEXT NOT NULL PRIMARY KEY,
+            period_id INTEGER REFERENCES periods(id),
+            tag_id INTEGER REFERENCES tags(id),
+            timestamp TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            amount INTEGER NOT NULL,
+            note TEXT
+          );
+          INSERT INTO periods VALUES (7, 'legacy', '2026-06-10', 800000);
+          INSERT INTO tags VALUES (1, 'Food');
+          INSERT INTO bills VALUES (1, 7, 'Rent', 200000);
+          INSERT INTO records VALUES (
+            'purchase', 7, 1, '2026-06-10T12:00:00.000', 'purchase', 12000, NULL
+          );
+          PRAGMA user_version = 1;
+        """);
+          },
+        ),
+      );
+      addTearDown(database.close);
+      final before = await database.watch().first;
+      expect(before.periods.single.name, isNull);
+      await expectLater(database.renamePeriod(7, '  '), throwsFormatException);
+      await database.renamePeriod(7, ' Campus allowance ');
+      final after = await database.watch().first;
+      final period = after.periods.single;
+      expect(period.id, 7);
+      expect(period.name, 'Campus allowance');
+      expect(period.fixedCosts.single.label, 'Rent');
+      expect(after.entries.single.periodId, 7);
+      expect(
+        DailyBudget.calculate(period, period.start, after.entries).remaining,
+        8000,
+      );
     },
   );
 

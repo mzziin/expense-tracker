@@ -18,12 +18,14 @@ void main() {
       final now = DateTime.now();
       await database.startPeriod(
         operationId: 'ended-budget',
+        name: 'October allowance',
         now: now.subtract(const Duration(days: 40)),
         allowance: 90000,
         fixedCosts: const [],
       );
       await database.startPeriod(
         operationId: 'previous-budget',
+        name: 'Previous allowance',
         now: now.subtract(const Duration(days: 10)),
         allowance: 300000,
         fixedCosts: const [],
@@ -42,6 +44,7 @@ void main() {
       );
       await database.startPeriod(
         operationId: 'dashboard-test',
+        name: 'Current allowance',
         now: now,
         allowance: 800000,
         fixedCosts: const [FixedCost('Rent', 200000)],
@@ -110,22 +113,22 @@ void main() {
     tester.view.physicalSize = const Size(480, 1000);
     await tester.pumpAndSettle();
     expect(find.text('₹200'), findsOneWidget);
-    Future<void> switchBudget(int id) async {
+    Future<void> switchBudget(String name) async {
       await tester.tap(find.byType(DropdownButton<int>));
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('Budget $id ·').last);
+      await tester.tap(find.textContaining('$name ·').last);
       await tester.pumpAndSettle();
     }
 
-    await switchBudget(2);
+    await switchBudget('Previous allowance');
     expect(find.text('₹125'), findsOneWidget);
     expect(find.text('20 days left'), findsOneWidget);
     expect(find.text('Daily spending · ₹25'), findsOneWidget);
     expect(find.text('Top up'), findsNothing);
-    await switchBudget(1);
+    await switchBudget('October allowance');
     expect(find.text('₹900'), findsOneWidget);
     expect(find.text('Period ended'), findsOneWidget);
-    await switchBudget(3);
+    await switchBudget('Current allowance');
     expect(find.text('₹200'), findsOneWidget);
     expect(find.text('30 days left'), findsOneWidget);
     expect(find.text('Top up'), findsOneWidget);
@@ -178,7 +181,31 @@ void main() {
     expect(find.text('Daily spending · ₹25'), findsOneWidget);
     expect(find.text('Purchase from previous budget'), findsOneWidget);
     expect(find.text('₹120'), findsNothing);
-    expect(find.textContaining('Budget 3 ·'), findsNothing);
+    expect(find.textContaining('Current allowance'), findsNothing);
+    final renameBudget = find.byTooltip('Rename budget');
+    await tester.ensureVisible(renameBudget);
+    await tester.pumpAndSettle();
+    await tester.tap(renameBudget);
+    await tester.pumpAndSettle();
+    expect(find.text('Previous allowance'), findsWidgets);
+    await tester.enterText(find.byType(TextFormField), '  Campus allowance  ');
+    await tester.tap(find.text('Save name'));
+    await tester.pump();
+    await settleLedger();
+    expect(find.text('Campus allowance'), findsOneWidget);
+    expect(find.textContaining('Campus allowance ·'), findsOneWidget);
+    expect(find.text('Daily spending · ₹25'), findsOneWidget);
+
+    final addCategory = find.byTooltip('Add category');
+    await tester.ensureVisible(addCategory);
+    await tester.pumpAndSettle();
+    await tester.tap(addCategory);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Books');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add category'));
+    await tester.pump();
+    await settleLedger();
+    expect(find.text('Books'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 1));
   });

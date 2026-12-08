@@ -10,6 +10,7 @@ import '../../../design/expense_motion.dart';
 import '../domain/ledger.dart';
 import 'screens.dart';
 import 'balance_card.dart';
+import 'name_dialog.dart';
 
 class EntrySheet extends ConsumerStatefulWidget {
   const EntrySheet({
@@ -120,31 +121,8 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
   }
 
   Future<void> _addTag() async {
-    var name = '';
-    final result = await showDialog<String>(
-      context: context,
-      animationStyle: ExpenseMotion.overlay(context),
-      builder: (context) => AlertDialog(
-        title: const Text('New expense tag'),
-        content: TextField(
-          autofocus: true,
-          onChanged: (value) => name = value,
-          onSubmitted: (value) => Navigator.pop(context, value.trim()),
-          decoration: const InputDecoration(labelText: 'Tag name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, name.trim()),
-            child: const Text('Add tag'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || result == null || result.isEmpty) return;
+    final result = await showCategoryNameDialog(context);
+    if (!mounted || result == null) return;
     try {
       final newId = await ref.read(repositoryProvider).addTag(result);
       if (mounted) {
@@ -283,7 +261,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                               : (_) => setState(() => kind = EntryKind.savings),
                         ),
                         ActionChip(
-                          label: const Text('New tag'),
+                          label: const Text('New category'),
                           onPressed: saving ? null : _addTag,
                         ),
                       ],

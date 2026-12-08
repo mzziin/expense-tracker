@@ -42,6 +42,15 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _allowanceMeta = const VerificationMeta(
     'allowance',
   );
@@ -54,7 +63,13 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     requiredDuringInsert: true,
   );
   @override
-  List<GeneratedColumn> get $columns => [id, operationId, start, allowance];
+  List<GeneratedColumn> get $columns => [
+    id,
+    operationId,
+    start,
+    name,
+    allowance,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -89,6 +104,12 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     } else if (isInserting) {
       context.missing(_startMeta);
     }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
     if (data.containsKey('allowance')) {
       context.handle(
         _allowanceMeta,
@@ -118,6 +139,10 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
         DriftSqlType.string,
         data['${effectivePrefix}start'],
       )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      ),
       allowance: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}allowance'],
@@ -135,11 +160,13 @@ class Period extends DataClass implements Insertable<Period> {
   final int id;
   final String operationId;
   final String start;
+  final String? name;
   final int allowance;
   const Period({
     required this.id,
     required this.operationId,
     required this.start,
+    this.name,
     required this.allowance,
   });
   @override
@@ -148,6 +175,9 @@ class Period extends DataClass implements Insertable<Period> {
     map['id'] = Variable<int>(id);
     map['operation_id'] = Variable<String>(operationId);
     map['start'] = Variable<String>(start);
+    if (!nullToAbsent || name != null) {
+      map['name'] = Variable<String>(name);
+    }
     map['allowance'] = Variable<int>(allowance);
     return map;
   }
@@ -157,6 +187,7 @@ class Period extends DataClass implements Insertable<Period> {
       id: Value(id),
       operationId: Value(operationId),
       start: Value(start),
+      name: name == null && nullToAbsent ? const Value.absent() : Value(name),
       allowance: Value(allowance),
     );
   }
@@ -170,6 +201,7 @@ class Period extends DataClass implements Insertable<Period> {
       id: serializer.fromJson<int>(json['id']),
       operationId: serializer.fromJson<String>(json['operationId']),
       start: serializer.fromJson<String>(json['start']),
+      name: serializer.fromJson<String?>(json['name']),
       allowance: serializer.fromJson<int>(json['allowance']),
     );
   }
@@ -180,6 +212,7 @@ class Period extends DataClass implements Insertable<Period> {
       'id': serializer.toJson<int>(id),
       'operationId': serializer.toJson<String>(operationId),
       'start': serializer.toJson<String>(start),
+      'name': serializer.toJson<String?>(name),
       'allowance': serializer.toJson<int>(allowance),
     };
   }
@@ -188,11 +221,13 @@ class Period extends DataClass implements Insertable<Period> {
     int? id,
     String? operationId,
     String? start,
+    Value<String?> name = const Value.absent(),
     int? allowance,
   }) => Period(
     id: id ?? this.id,
     operationId: operationId ?? this.operationId,
     start: start ?? this.start,
+    name: name.present ? name.value : this.name,
     allowance: allowance ?? this.allowance,
   );
   Period copyWithCompanion(PeriodsCompanion data) {
@@ -202,6 +237,7 @@ class Period extends DataClass implements Insertable<Period> {
           ? data.operationId.value
           : this.operationId,
       start: data.start.present ? data.start.value : this.start,
+      name: data.name.present ? data.name.value : this.name,
       allowance: data.allowance.present ? data.allowance.value : this.allowance,
     );
   }
@@ -212,13 +248,14 @@ class Period extends DataClass implements Insertable<Period> {
           ..write('id: $id, ')
           ..write('operationId: $operationId, ')
           ..write('start: $start, ')
+          ..write('name: $name, ')
           ..write('allowance: $allowance')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, operationId, start, allowance);
+  int get hashCode => Object.hash(id, operationId, start, name, allowance);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -226,6 +263,7 @@ class Period extends DataClass implements Insertable<Period> {
           other.id == this.id &&
           other.operationId == this.operationId &&
           other.start == this.start &&
+          other.name == this.name &&
           other.allowance == this.allowance);
 }
 
@@ -233,17 +271,20 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
   final Value<int> id;
   final Value<String> operationId;
   final Value<String> start;
+  final Value<String?> name;
   final Value<int> allowance;
   const PeriodsCompanion({
     this.id = const Value.absent(),
     this.operationId = const Value.absent(),
     this.start = const Value.absent(),
+    this.name = const Value.absent(),
     this.allowance = const Value.absent(),
   });
   PeriodsCompanion.insert({
     this.id = const Value.absent(),
     required String operationId,
     required String start,
+    this.name = const Value.absent(),
     required int allowance,
   }) : operationId = Value(operationId),
        start = Value(start),
@@ -252,12 +293,14 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Expression<int>? id,
     Expression<String>? operationId,
     Expression<String>? start,
+    Expression<String>? name,
     Expression<int>? allowance,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (operationId != null) 'operation_id': operationId,
       if (start != null) 'start': start,
+      if (name != null) 'name': name,
       if (allowance != null) 'allowance': allowance,
     });
   }
@@ -266,12 +309,14 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Value<int>? id,
     Value<String>? operationId,
     Value<String>? start,
+    Value<String?>? name,
     Value<int>? allowance,
   }) {
     return PeriodsCompanion(
       id: id ?? this.id,
       operationId: operationId ?? this.operationId,
       start: start ?? this.start,
+      name: name ?? this.name,
       allowance: allowance ?? this.allowance,
     );
   }
@@ -288,6 +333,9 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     if (start.present) {
       map['start'] = Variable<String>(start.value);
     }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
     if (allowance.present) {
       map['allowance'] = Variable<int>(allowance.value);
     }
@@ -300,6 +348,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
           ..write('id: $id, ')
           ..write('operationId: $operationId, ')
           ..write('start: $start, ')
+          ..write('name: $name, ')
           ..write('allowance: $allowance')
           ..write(')'))
         .toString();
@@ -1277,12 +1326,14 @@ typedef $$PeriodsTableCreateCompanionBuilder = PeriodsCompanion Function({
   Value<int> id,
   required String operationId,
   required String start,
+  Value<String?> name,
   required int allowance,
 });
 typedef $$PeriodsTableUpdateCompanionBuilder = PeriodsCompanion Function({
   Value<int> id,
   Value<String> operationId,
   Value<String> start,
+  Value<String?> name,
   Value<int> allowance,
 });
 
@@ -1350,6 +1401,11 @@ class $$PeriodsTableFilterComposer
 
   ColumnFilters<String> get start => $composableBuilder(
     column: $table.start,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1433,6 +1489,11 @@ class $$PeriodsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get allowance => $composableBuilder(
     column: $table.allowance,
     builder: (column) => ColumnOrderings(column),
@@ -1458,6 +1519,9 @@ class $$PeriodsTableAnnotationComposer
 
   GeneratedColumn<String> get start =>
       $composableBuilder(column: $table.start, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
 
   GeneratedColumn<int> get allowance =>
       $composableBuilder(column: $table.allowance, builder: (column) => column);
@@ -1544,11 +1608,13 @@ class $$PeriodsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String> operationId = const Value.absent(),
                 Value<String> start = const Value.absent(),
+                Value<String?> name = const Value.absent(),
                 Value<int> allowance = const Value.absent(),
               }) => PeriodsCompanion(
                 id: id,
                 operationId: operationId,
                 start: start,
+                name: name,
                 allowance: allowance,
               ),
           createCompanionCallback:
@@ -1556,11 +1622,13 @@ class $$PeriodsTableTableManager
                 Value<int> id = const Value.absent(),
                 required String operationId,
                 required String start,
+                Value<String?> name = const Value.absent(),
                 required int allowance,
               }) => PeriodsCompanion.insert(
                 id: id,
                 operationId: operationId,
                 start: start,
+                name: name,
                 allowance: allowance,
               ),
           withReferenceMapper: (p0) => p0

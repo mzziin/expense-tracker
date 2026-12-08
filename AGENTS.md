@@ -4,10 +4,10 @@ Build a personal, offline-first Flutter app for a student whose allowance arrive
 
 ## Product scope
 
-1. **Start a budget when the allowance arrives.** The local start date is day 1. Day 30 is `startDate + 29 calendar days`. A top-up adds funds to the active period on the day received. Starting fresh creates a separate period.
+1. **Start a budget when the allowance arrives.** The local start date is day 1. Day 30 is `startDate + 29 calendar days`. A top-up adds funds to the active period on the day received. Starting fresh creates a separate period with a user-defined name. Renaming keeps the period ID and its history.
 2. **Set aside fixed costs once at setup.** Rent and other named fixed bills are optional. With ₹8,000 received and ₹2,000 set aside for Rent, the spendable pool opens at ₹6,000. All of it is available for daily spending.
 3. **Show Today’s Remaining Budget.** In the example, day 1 opens at ₹200. Charge each everyday purchase in full to its entered day, then spread the remaining pool across the days still to come. Use integer paise for all arithmetic.
-4. **Log a purchase with an amount, tag and optional note.** Food, Miscellaneous and custom expense tags all draw from the same pool. Support past and present entries, category filtering, date lookup, editing, and deletion with Undo. Enforce the timestamp limit in both the picker and the domain.
+4. **Log a purchase with an amount, tag and optional note.** Food, Miscellaneous and custom expense tags all draw from the same pool. Add custom categories from the dashboard heading or the entry sheet. Support past and present entries, category filtering, date lookup, editing, and deletion with Undo. Enforce the timestamp limit in both the picker and the domain.
 5. **Log Savings when money is transferred.** Savings starts at zero for a new period. Each manual transfer increases the saved total, reduces spendable funds once and recalculates the allowance from the transfer date onward.
 6. **Delete a budget and its history.** Require confirmation before permanently deleting the period, its purchases, Savings transfers, top-ups and fixed costs. Use its budget ID so other budgets and unassigned purchases stay in the ledger.
 
