@@ -1,8 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
-/// The etched arcs sit behind the content on all three money surfaces.
+import '../../../design/expense_theme.dart';
+
 class BalanceCard extends StatelessWidget {
   const BalanceCard({super.key, required this.child, this.subtle = false});
   final Widget child;
@@ -10,74 +9,50 @@ class BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: subtle
-                ? const [
-                    Color(0xff241f18),
-                    Color(0xff34291a),
-                    Color(0xff4c371a),
-                  ]
-                : const [
-                    Color(0xffffd875),
-                    Color(0xffffcb50),
-                    Color(0xffffbf42),
-                  ],
-          ),
-        ),
-        child: CustomPaint(
-          painter: _Engraving(
-            subtle ? const Color(0x55ffcb50) : const Color(0x405b3a10),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: DefaultTextStyle.merge(
-              style: TextStyle(
-                color: subtle
-                    ? const Color(0xfff7f3ec)
-                    : const Color(0xff251b0d),
-              ),
-              child: child,
-            ),
-          ),
+    return Card(
+      color: subtle ? ExpenseColors.lavender : ExpenseColors.sky,
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpenseSpace.radius),
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.all(ExpenseSpace.section),
+          child: child,
         ),
       ),
     );
   }
 }
 
-class _Engraving extends CustomPainter {
-  const _Engraving(this.color);
-
-  final Color color;
+class BalanceAmount extends StatelessWidget {
+  const BalanceAmount(
+    this.amount, {
+    super.key,
+    this.compact = false,
+    this.color,
+    this.semanticsLabel,
+  });
+  final String amount;
+  final bool compact;
+  final Color? color;
+  final String? semanticsLabel;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final pen = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    canvas.save();
-    canvas.translate(size.width * 1.02, size.height * .38);
-    canvas.rotate(-math.pi / 5);
-    for (var i = 0; i < 20; i++) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset.zero,
-          width: 70 + i * 10,
-          height: 125 + i * 15,
-        ),
-        pen,
-      );
-    }
-    canvas.restore();
+  Widget build(BuildContext context) {
+    final typography = Theme.of(context).textTheme;
+    final style = compact ? typography.displayMedium : typography.displayLarge;
+    return FittedBox(
+      alignment: AlignmentDirectional.centerStart,
+      fit: BoxFit.scaleDown,
+      child: Text(
+        amount,
+        maxLines: 1,
+        semanticsLabel: semanticsLabel,
+        style: style?.copyWith(color: color ?? ExpenseColors.ink),
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_Engraving oldDelegate) => color != oldDelegate.color;
 }

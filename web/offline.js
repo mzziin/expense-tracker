@@ -5,7 +5,7 @@ const shell = [
   'drift_worker.dart.js', 'sqlite3.wasm',
   'canvaskit/canvaskit.js', 'canvaskit/canvaskit.wasm',
   'assets/AssetManifest.bin.json', 'assets/FontManifest.json',
-  'assets/assets/fonts/Inter.ttf', 'assets/fonts/MaterialIcons-Regular.otf',
+  'assets/assets/fonts/Quicksand.ttf', 'assets/assets/fonts/Inter.ttf', 'assets/fonts/MaterialIcons-Regular.otf',
   'assets/fonts/fallback/Roboto-Regular.ttf',
   'assets/shaders/ink_sparkle.frag', 'assets/shaders/stretch_effect.frag',
 ];

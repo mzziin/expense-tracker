@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import 'ledger_providers.dart';
+import '../../../design/expense_theme.dart';
 import '../domain/ledger.dart';
 import 'entry_sheet.dart';
 import 'balance_card.dart';
@@ -180,10 +181,10 @@ class _DashboardState extends ConsumerState<Dashboard>
           children: [
             const CircleAvatar(
               radius: 17,
-              backgroundColor: Color(0xffffcb50),
+              backgroundColor: ExpenseColors.sky,
               child: Icon(
                 Icons.account_balance_wallet_outlined,
-                color: Color(0xff000000),
+                color: ExpenseColors.ink,
                 size: 19,
               ),
             ),
@@ -274,16 +275,21 @@ class _DashboardState extends ConsumerState<Dashboard>
       if (age >= 0 && age < 7) dailySpending[6 - age] += entry.amount;
     }
     final color = budget == null || budget.remaining > budget.opening ~/ 4
-        ? const Color(0xff302211)
+        ? ExpenseColors.ink
         : budget.remaining < 0
-        ? const Color(0xff94202a)
-        : const Color(0xff79500e);
+        ? ExpenseColors.overspent
+        : ExpenseColors.low;
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 740),
+        constraints: const BoxConstraints(maxWidth: 700),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 108),
+          padding: const EdgeInsets.fromLTRB(
+            ExpenseSpace.inset,
+            ExpenseSpace.gap,
+            ExpenseSpace.inset,
+            108,
+          ),
           children: [
             BalanceCard(
               child: Column(
@@ -294,43 +300,32 @@ class _DashboardState extends ConsumerState<Dashboard>
                     style: const TextStyle(
                       fontSize: 11,
                       letterSpacing: 1.6,
-                      color: Color(0xff513610),
+                      color: ExpenseColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: ExpenseSpace.section),
                   Text(
                     balanceDay == today
                         ? 'Today’s Remaining Budget'
                         : 'Remaining Budget on ${DateFormat.MMMd().format(balanceDay)}',
-                    style: const TextStyle(color: Color(0xff251b0d)),
+                    style: const TextStyle(color: ExpenseColors.ink),
                   ),
                   if (budget == null) ...[
-                    const Text(
-                      '₹—',
-                      style: TextStyle(fontSize: 54, color: Color(0xff251b0d)),
-                    ),
-                    const SizedBox(height: 12),
+                    const BalanceAmount('₹—'),
+                    const SizedBox(height: ExpenseSpace.gap),
                     FilledButton(
                       onPressed: () => context.push('/setup'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xff251b0d),
-                        foregroundColor: const Color(0xffffdf94),
+                        backgroundColor: ExpenseColors.ink,
+                        foregroundColor: ExpenseColors.surface,
                       ),
                       child: const Text('Start 30-day budget'),
                     ),
                   ] else ...[
                     const SizedBox(height: 8),
-                    Text(
+                    BalanceAmount(
                       money(budget.remaining),
-                      style: TextStyle(
-                        fontSize: 56,
-                        letterSpacing: -2.3,
-                        fontWeight: FontWeight.w500,
-                        color: budget.remaining < 0
-                            ? color
-                            : const Color(0xff251b0d),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      color: budget.remaining < 0 ? color : null,
                       semanticsLabel: budget.remaining < 0
                           ? '${money(-budget.remaining)} over'
                           : null,
@@ -342,7 +337,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                           : 0,
                       borderRadius: BorderRadius.circular(8),
                       color: color,
-                      backgroundColor: const Color(0x4079500e),
+                      backgroundColor: ExpenseColors.track,
                       semanticsLabel: 'Share of the daily budget remaining',
                     ),
                     if (dailySpending.any((total) => total > 0)) ...[
@@ -374,7 +369,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                                               (a, b) => a > b ? a : b,
                                             ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xff302211),
+                                      color: ExpenseColors.ink,
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                   ),
@@ -384,7 +379,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                         ],
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: ExpenseSpace.section),
                     Wrap(
                       spacing: 20,
                       runSpacing: 8,
@@ -417,7 +412,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                   onPressed: () => _add(ledger, kind: EntryKind.savings),
                   icon: const Icon(
                     Icons.savings_outlined,
-                    color: Color(0xff70e1a2),
+                    color: ExpenseColors.savings,
                   ),
                   label: Text('Savings · ${money(saved)} total'),
                 ),
@@ -431,7 +426,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                   ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: ExpenseSpace.section),
             if (ledger.periods.length > 1 ||
                 (ledger.periods.isNotEmpty && active == null))
               DropdownButton<int>(
@@ -494,14 +489,20 @@ class _DashboardState extends ConsumerState<Dashboard>
                       )
                       .fold(0, (sum, item) => sum + item.amount);
                   final compact = columns == 2 && constraints.maxWidth < 380;
-                  final icon = Icon(
-                    category.label == 'Food'
-                        ? Icons.restaurant_rounded
-                        : category.label == 'Miscellaneous'
-                        ? Icons.grid_view_rounded
-                        : Icons.sell_outlined,
-                    size: 18,
-                    color: const Color(0xffffcb50),
+                  final icon = CircleAvatar(
+                    radius: 14,
+                    backgroundColor: category.label == 'Food'
+                        ? ExpenseColors.sky
+                        : ExpenseColors.lavender,
+                    foregroundColor: ExpenseColors.ink,
+                    child: Icon(
+                      category.label == 'Food'
+                          ? Icons.restaurant_rounded
+                          : category.label == 'Miscellaneous'
+                          ? Icons.grid_view_rounded
+                          : Icons.sell_outlined,
+                      size: 16,
+                    ),
                   );
                   final label = category.label == 'Miscellaneous'
                       ? FittedBox(
@@ -514,7 +515,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                     onTap: () => setState(
                       () => tag = tag == category.id ? null : category.id,
                     ),
-                    color: tag == category.id ? const Color(0xff483821) : null,
+                    color: tag == category.id ? ExpenseColors.lavender : null,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -531,11 +532,16 @@ class _DashboardState extends ConsumerState<Dashboard>
                               Expanded(child: label),
                             ],
                           ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: ExpenseSpace.tight),
                         const Spacer(),
                         Text(
                           money(total),
-                          style: Theme.of(context).textTheme.titleLarge,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                         ),
                       ],
                     ),
@@ -575,7 +581,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                 );
               },
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: ExpenseSpace.section),
             Row(
               children: [
                 IconButton(
@@ -592,7 +598,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                 ),
                 Expanded(
                   child: SizedBox(
-                    height: 44,
+                    height: 52,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       reverse: true,
@@ -622,10 +628,10 @@ class _DashboardState extends ConsumerState<Dashboard>
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: ExpenseSpace.gap),
             Text(
               'Daily spending · ${money(dailyTotal)}',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
             if (tag != null)
               TextButton(
@@ -640,7 +646,7 @@ class _DashboardState extends ConsumerState<Dashboard>
             for (final entry in matching)
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: const Color(0xff302a23),
+                  backgroundColor: ExpenseColors.lavender,
                   child: Icon(
                     entry.kind == EntryKind.purchase
                         ? Icons.north_east_rounded
@@ -656,7 +662,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(money(entry.amount)),
+                    Text(money(entry.amount), style: tabularMoney),
                     PopupMenuButton<String>(
                       tooltip: 'Entry actions',
                       onSelected: (selection) => selection == 'edit'
@@ -714,14 +720,17 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(24);
+    final radius = BorderRadius.circular(ExpenseSpace.radius);
     return Material(
       color: color ?? Theme.of(context).colorScheme.surface,
       borderRadius: radius,
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,
-        child: Padding(padding: const EdgeInsets.all(18), child: child),
+        child: Padding(
+          padding: const EdgeInsets.all(ExpenseSpace.inset),
+          child: child,
+        ),
       ),
     );
   }
@@ -794,21 +803,14 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 540),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(ExpenseSpace.inset),
             children: [
               BalanceCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Day one allowance'),
-                    Text(
-                      money(pool ~/ 30),
-                      style: Theme.of(context).textTheme.displayMedium
-                          ?.copyWith(
-                            color: const Color(0xff251b0d),
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                    ),
+                    BalanceAmount(money(pool ~/ 30), compact: true),
                     const SizedBox(height: 10),
                     Text('${money(pool)} spendable'),
                     Text(
@@ -817,7 +819,7 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: ExpenseSpace.section),
               TextField(
                 controller: allowance,
                 keyboardType: const TextInputType.numberWithOptions(
@@ -883,7 +885,7 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
 
               if (error != null)
                 Padding(padding: const EdgeInsets.all(12), child: Text(error!)),
-              const SizedBox(height: 16),
+              const SizedBox(height: ExpenseSpace.section),
               FilledButton(
                 onPressed: saving ? null : _save,
                 child: const Text('Start 30-day budget'),

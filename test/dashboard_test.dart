@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:expense_tracker/design/expense_theme.dart';
 import 'package:expense_tracker/features/ledger/data/ledger_database.dart';
 import 'package:expense_tracker/features/ledger/domain/ledger.dart';
 import 'package:expense_tracker/features/ledger/presentation/ledger_providers.dart';
@@ -53,7 +54,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [repositoryProvider.overrideWithValue(database)],
-        child: const MaterialApp(home: Dashboard()),
+        child: MaterialApp(theme: expenseTheme, home: const Dashboard()),
       ),
     );
 
@@ -96,6 +97,16 @@ void main() {
       tester.getTopLeft(foodTotal).dy,
       tester.getTopLeft(miscellaneousTotal).dy,
     );
+    tester.view.physicalSize = const Size(350, 1600);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(foodCard).dy,
+      lessThan(tester.getTopLeft(miscellaneousCard).dy),
+    );
+    expect(tester.takeException(), isNull);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
     tester.view.physicalSize = const Size(480, 1000);
     await tester.pumpAndSettle();
     expect(find.text('₹200'), findsOneWidget);

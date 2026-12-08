@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import 'ledger_providers.dart';
+import '../../../design/expense_theme.dart';
 import '../domain/ledger.dart';
 import 'screens.dart';
 import 'balance_card.dart';
@@ -211,10 +212,10 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
         },
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            20 + MediaQuery.viewInsetsOf(context).bottom,
+            ExpenseSpace.inset,
+            ExpenseSpace.gap,
+            ExpenseSpace.inset,
+            ExpenseSpace.inset + MediaQuery.viewInsetsOf(context).bottom,
           ),
           child: Center(
             child: ConstrainedBox(
@@ -242,19 +243,15 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                         Text(DateFormat.MMMd().format(timestamp)),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: ExpenseSpace.gap),
                   BalanceCard(
                     subtle: true,
-                    child: Text(
+                    child: BalanceAmount(
                       amount.isEmpty ? '₹0' : '₹$amount',
-                      textAlign: TextAlign.left,
-                      style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                        color: const Color(0xffffcb50),
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      compact: true,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: ExpenseSpace.gap),
                   if (kind != EntryKind.topUp) ...[
                     Wrap(
                       spacing: 6,
@@ -346,8 +343,8 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                               padding: const EdgeInsets.all(3),
                               child: FilledButton.tonal(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xff322c25),
-                                  foregroundColor: const Color(0xfff7f3ec),
+                                  backgroundColor: ExpenseColors.canvas,
+                                  foregroundColor: ExpenseColors.ink,
                                   minimumSize: const Size(48, 48),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(17),
@@ -366,7 +363,9 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                                       )
                                     : Text(
                                         key,
-                                        style: const TextStyle(fontSize: 19),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
                                       ),
                               ),
                             ),
