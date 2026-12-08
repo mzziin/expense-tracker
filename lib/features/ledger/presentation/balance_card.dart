@@ -4,35 +4,47 @@ import 'package:flutter/material.dart';
 
 /// The etched arcs sit behind the content on all three money surfaces.
 class BalanceCard extends StatelessWidget {
-  const BalanceCard({super.key, required this.child, this.cool = false});
+  const BalanceCard({super.key, required this.child, this.subtle = false});
   final Widget child;
-  final bool cool;
+  final bool subtle;
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(24),
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: cool
+            colors: subtle
                 ? const [
-                    Color(0xff0a1318),
-                    Color(0xff11252e),
-                    Color(0xff193742),
+                    Color(0xff241f18),
+                    Color(0xff34291a),
+                    Color(0xff4c371a),
                   ]
                 : const [
-                    Color(0xff09131a),
-                    Color(0xff112b35),
-                    Color(0xff15414e),
+                    Color(0xffffd875),
+                    Color(0xffffcb50),
+                    Color(0xffffbf42),
                   ],
           ),
         ),
         child: CustomPaint(
-          painter: _Engraving(),
-          child: Padding(padding: const EdgeInsets.all(22), child: child),
+          painter: _Engraving(
+            subtle ? const Color(0x55ffcb50) : const Color(0x405b3a10),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(
+                color: subtle
+                    ? const Color(0xfff7f3ec)
+                    : const Color(0xff251b0d),
+              ),
+              child: child,
+            ),
+          ),
         ),
       ),
     );
@@ -40,10 +52,14 @@ class BalanceCard extends StatelessWidget {
 }
 
 class _Engraving extends CustomPainter {
+  const _Engraving(this.color);
+
+  final Color color;
+
   @override
   void paint(Canvas canvas, Size size) {
     final pen = Paint()
-      ..color = const Color(0x3846e6ff)
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     canvas.save();
@@ -63,5 +79,5 @@ class _Engraving extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Engraving oldDelegate) => false;
+  bool shouldRepaint(_Engraving oldDelegate) => color != oldDelegate.color;
 }

@@ -244,11 +244,12 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                   ),
                   const SizedBox(height: 14),
                   BalanceCard(
-                    cool: true,
+                    subtle: true,
                     child: Text(
                       amount.isEmpty ? '₹0' : '₹$amount',
                       textAlign: TextAlign.left,
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                        color: const Color(0xffffcb50),
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
@@ -345,8 +346,8 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                               padding: const EdgeInsets.all(3),
                               child: FilledButton.tonal(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xff1b2b33),
-                                  foregroundColor: const Color(0xfff0f6f8),
+                                  backgroundColor: const Color(0xff322c25),
+                                  foregroundColor: const Color(0xfff7f3ec),
                                   minimumSize: const Size(48, 48),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(17),
