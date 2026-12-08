@@ -40,7 +40,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
   late DateTime timestamp;
   late int? tagId;
   late List<ExpenseTag> tags;
-  String amount = '';
+  final amount = ValueNotifier<String>('');
   String? error;
   bool saving = false;
 
@@ -58,7 +58,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
         entry?.at ??
         DateTime(day.year, day.month, day.day, now.hour, now.minute);
     if (entry != null) {
-      amount =
+      amount.value =
           '${entry.amount ~/ 100}.${(entry.amount % 100).toString().padLeft(2, '0')}';
       note.text = entry.note ?? '';
     }
@@ -66,6 +66,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
 
   @override
   void dispose() {
+    amount.dispose();
     note.dispose();
     focus.dispose();
     super.dispose();
@@ -73,19 +74,19 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
 
   void _key(String key) {
     if (saving) return;
+    final current = amount.value;
     final next = key == '⌫'
-        ? (amount.isEmpty ? '' : amount.substring(0, amount.length - 1))
-        : (key == '.' && amount.isEmpty ? '0.' : '$amount$key');
+        ? (current.isEmpty ? '' : current.substring(0, current.length - 1))
+        : (key == '.' && current.isEmpty ? '0.' : '$current$key');
     if (next.isEmpty || parsePaise(next) != null) {
-      setState(() {
-        amount = next;
-        error = null;
-      });
+      amount.value = next;
+      if (error != null) setState(() => error = null);
     }
   }
 
   Future<void> _save() async {
-    if (saving || (parsePaise(amount) ?? 0) <= 0) return;
+    final paise = parsePaise(amount.value) ?? 0;
+    if (saving || paise <= 0) return;
     setState(() {
       saving = true;
       error = null;
@@ -98,7 +99,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
             LedgerEntry(
               id: id,
               kind: kind,
-              amount: parsePaise(amount)!,
+              amount: paise,
               at: kind == EntryKind.topUp ? now : timestamp,
               tagId: kind == EntryKind.purchase ? tagId : null,
               note: note.text.trim().isEmpty ? null : note.text.trim(),
@@ -228,9 +229,12 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                   const SizedBox(height: ExpenseSpace.gap),
                   BalanceCard(
                     subtle: true,
-                    child: BalanceAmount(
-                      amount.isEmpty ? '₹0' : '₹$amount',
-                      compact: true,
+                    child: ValueListenableBuilder<String>(
+                      valueListenable: amount,
+                      builder: (context, draft, _) => BalanceAmount(
+                        draft.isEmpty ? '₹0' : '₹$draft',
+                        compact: true,
+                      ),
                     ),
                   ),
                   const SizedBox(height: ExpenseSpace.gap),
@@ -241,7 +245,6 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                       children: [
                         for (final tag in tags)
                           ChoiceChip(
-                            chipAnimationStyle: ExpenseMotion.chips(context),
                             label: Text(tag.label),
                             selected:
                                 kind == EntryKind.purchase && tagId == tag.id,
@@ -253,7 +256,6 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                                   }),
                           ),
                         ChoiceChip(
-                          chipAnimationStyle: ExpenseMotion.chips(context),
                           label: const Text('Savings'),
                           selected: kind == EntryKind.savings,
                           onSelected: saving
@@ -357,34 +359,21 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                           ),
                       ],
                     ),
-                  AnimatedSize(
-                    alignment: Alignment.topCenter,
-                    duration: ExpenseMotion.duration(
-                      context,
-                      ExpenseMotion.change,
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Semantics(liveRegion: true, child: Text(error!)),
                     ),
-                    curve: ExpenseMotion.ease,
-                    child: error == null
-                        ? const SizedBox.shrink()
-                        : Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Text(error!),
-                            ),
-                          ),
-                  ),
                   const SizedBox(height: 6),
-                  FilledButton(
-                    onPressed: saving || (parsePaise(amount) ?? 0) <= 0
-                        ? null
-                        : _save,
-                    child: MotionSwap(
-                      child: Text(
-                        saving ? 'Saving…' : action,
-                        key: ValueKey(saving ? 'saving' : action),
-                      ),
+                  ValueListenableBuilder<String>(
+                    valueListenable: amount,
+                    builder: (context, draft, label) => FilledButton(
+                      onPressed: saving || (parsePaise(draft) ?? 0) <= 0
+                          ? null
+                          : _save,
+                      child: label,
                     ),
+                    child: Text(saving ? 'Saving…' : action),
                   ),
                 ],
               ),

@@ -135,9 +135,10 @@ void main() {
 
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
-    for (final digit in ['1', '2', '0']) {
+    for (final (digit, draft) in [('1', '₹1'), ('2', '₹12'), ('0', '₹120')]) {
       await tester.tap(find.widgetWithText(FilledButton, digit));
       await tester.pump();
+      expect(find.text(draft), findsOneWidget);
     }
     await tester.tap(find.text('Save expense'));
     await tester.pump();

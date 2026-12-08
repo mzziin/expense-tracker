@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'expense_motion.dart';
-
 abstract final class ExpenseColors {
   static const canvas = Color(0xfff5f7fb);
   static const surface = Colors.white;
@@ -114,8 +112,6 @@ ThemeData _buildTheme() {
       style: FilledButton.styleFrom(
         shape: pill,
         minimumSize: const Size(48, 48),
-        animationDuration: ExpenseMotion.press,
-        foregroundBuilder: ExpenseMotion.pressContent,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -124,14 +120,6 @@ ThemeData _buildTheme() {
         side: BorderSide.none,
         backgroundColor: ExpenseColors.surface,
         minimumSize: const Size(48, 48),
-        animationDuration: ExpenseMotion.press,
-        foregroundBuilder: ExpenseMotion.pressContent,
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        animationDuration: ExpenseMotion.press,
-        foregroundBuilder: ExpenseMotion.pressContent,
       ),
     ),
     inputDecorationTheme: const InputDecorationTheme(

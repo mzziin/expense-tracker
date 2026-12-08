@@ -285,37 +285,44 @@ class _DashboardState extends ConsumerState<Dashboard>
         : DailyBudget.calculate(balancePeriod, balanceDay, ledger.entries);
     final period = chosenPeriod ?? ledger.periodFor(selected);
     final dateBudget = period != null && period.covers(selected)
-        ? DailyBudget.calculate(period, selected, ledger.entries)
+        ? (period.id == balancePeriod?.id && selected == balanceDay
+              ? budget
+              : DailyBudget.calculate(period, selected, ledger.entries))
         : null;
     final lookupPeriod = dateBudget == null
         ? ledger.periodFor(selected)
         : period;
-    final entries = ledger.entries
-        .where(
-          (item) =>
-              civilDay(item.at) == selected &&
-              item.periodId == lookupPeriod?.id,
-        )
-        .toList();
-    final dailyTotal = entries
-        .where((item) => item.kind == EntryKind.purchase)
-        .fold(0, (sum, item) => sum + item.amount);
-    final matching = entries
-        .where((item) => tag == null || item.tagId == tag)
-        .toList();
-    final filteredTotal = matching.fold(0, (sum, item) => sum + item.amount);
-    final saved = ledger.entries
-        .where((item) => item.kind == EntryKind.savings)
-        .fold(0, (sum, item) => sum + item.amount);
+    final matching = <LedgerEntry>[];
+    final totalsByTag = <int, int>{};
     final dailySpending = List<int>.filled(7, 0);
+    var dailyTotal = 0;
+    var filteredTotal = 0;
+    var saved = 0;
     for (final entry in ledger.entries) {
+      final entryDay = civilDay(entry.at);
+      if (entry.kind == EntryKind.savings) saved += entry.amount;
+      if (entryDay == selected && entry.periodId == lookupPeriod?.id) {
+        if (entry.kind == EntryKind.purchase) dailyTotal += entry.amount;
+        if (tag == null || entry.tagId == tag) {
+          matching.add(entry);
+          filteredTotal += entry.amount;
+        }
+      }
+      final tagId = entry.tagId;
+      if (tagId != null &&
+          (period == null
+              ? entryDay == selected
+              : entry.periodId == period.id)) {
+        totalsByTag[tagId] = (totalsByTag[tagId] ?? 0) + entry.amount;
+      }
       if (entry.kind != EntryKind.purchase ||
           entry.periodId != balancePeriod?.id) {
         continue;
       }
-      final age = balanceDay.difference(civilDay(entry.at)).inDays;
+      final age = balanceDay.difference(entryDay).inDays;
       if (age >= 0 && age < 7) dailySpending[6 - age] += entry.amount;
     }
+    final highestDailySpend = dailySpending.reduce((a, b) => a > b ? a : b);
     final color = budget == null || budget.remaining > budget.opening ~/ 4
         ? ExpenseColors.ink
         : budget.remaining < 0
@@ -370,40 +377,24 @@ class _DashboardState extends ConsumerState<Dashboard>
                     ),
                   ] else ...[
                     const SizedBox(height: 8),
-                    MotionSwap(
-                      child: BalanceAmount(
-                        money(budget.remaining),
-                        key: ValueKey(budget.remaining),
-                        color: budget.remaining < 0 ? color : null,
-                        semanticsLabel: budget.remaining < 0
-                            ? '${money(-budget.remaining)} over'
-                            : null,
-                      ),
+                    BalanceAmount(
+                      money(budget.remaining),
+                      color: budget.remaining < 0 ? color : null,
+                      semanticsLabel: budget.remaining < 0
+                          ? '${money(-budget.remaining)} over'
+                          : null,
                     ),
                     const SizedBox(height: 8),
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(
-                        end: budget.opening > 0
-                            ? (budget.remaining / budget.opening).clamp(
-                                0.0,
-                                1.0,
-                              )
-                            : 0,
-                      ),
-                      duration: ExpenseMotion.duration(
-                        context,
-                        ExpenseMotion.change,
-                      ),
-                      curve: ExpenseMotion.ease,
-                      builder: (context, value, _) => LinearProgressIndicator(
-                        value: value,
-                        borderRadius: BorderRadius.circular(8),
-                        color: color,
-                        backgroundColor: ExpenseColors.track,
-                        semanticsLabel: 'Share of the daily budget remaining',
-                      ),
+                    LinearProgressIndicator(
+                      value: budget.opening > 0
+                          ? (budget.remaining / budget.opening).clamp(0.0, 1.0)
+                          : 0,
+                      borderRadius: BorderRadius.circular(8),
+                      color: color,
+                      backgroundColor: ExpenseColors.track,
+                      semanticsLabel: 'Share of the daily budget remaining',
                     ),
-                    if (dailySpending.any((total) => total > 0)) ...[
+                    if (highestDailySpend > 0) ...[
                       const SizedBox(height: 14),
                       Row(
                         children: [
@@ -428,9 +419,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                                         2 +
                                         26 *
                                             dailySpending[index] /
-                                            dailySpending.reduce(
-                                              (a, b) => a > b ? a : b,
-                                            ),
+                                            highestDailySpend,
                                     decoration: BoxDecoration(
                                       color: ExpenseColors.ink,
                                       borderRadius: BorderRadius.circular(4),
@@ -564,15 +553,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                     ? 1
                     : 2;
                 Widget card(ExpenseTag category) {
-                  final total = ledger.entries
-                      .where(
-                        (item) =>
-                            item.tagId == category.id &&
-                            (period == null
-                                ? civilDay(item.at) == selected
-                                : item.periodId == period.id),
-                      )
-                      .fold(0, (sum, item) => sum + item.amount);
+                  final total = totalsByTag[category.id] ?? 0;
                   final compact = columns == 2 && constraints.maxWidth < 380;
                   final icon = CircleAvatar(
                     radius: 14,
@@ -696,7 +677,6 @@ class _DashboardState extends ConsumerState<Dashboard>
                           Padding(
                             padding: const EdgeInsets.only(left: 6),
                             child: ChoiceChip(
-                              chipAnimationStyle: ExpenseMotion.chips(context),
                               label: Text(
                                 day == today
                                     ? 'Today'
@@ -724,19 +704,14 @@ class _DashboardState extends ConsumerState<Dashboard>
                 onPressed: () => setState(() => tag = null),
                 child: Text('Filtered · ${money(filteredTotal)} · Clear'),
               ),
-            AnimatedSize(
-              duration: ExpenseMotion.duration(context, ExpenseMotion.change),
-              curve: ExpenseMotion.ease,
-              alignment: Alignment.topCenter,
-              child: matching.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20),
-                      child: Text('No entries for this date.'),
-                    )
-                  : const SizedBox.shrink(),
-            ),
+            if (matching.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: Text('No entries for this date.'),
+              ),
             for (final entry in matching)
               ListTile(
+                key: ValueKey(entry.id),
                 leading: CircleAvatar(
                   backgroundColor: ExpenseColors.lavender,
                   child: Icon(
@@ -818,7 +793,7 @@ class _Panel extends StatelessWidget {
     final radius = BorderRadius.circular(ExpenseSpace.radius);
     return Material(
       color: color ?? Theme.of(context).colorScheme.surface,
-      animationDuration: ExpenseMotion.duration(context, ExpenseMotion.change),
+      animationDuration: Duration.zero,
       borderRadius: radius,
       child: InkWell(
         onTap: onTap,
@@ -961,60 +936,48 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                 enabled: !saving,
                 onChanged: (_) => setState(() => error = null),
               ),
-              AnimatedSize(
-                alignment: Alignment.topCenter,
-                duration: ExpenseMotion.duration(context, ExpenseMotion.change),
-                curve: ExpenseMotion.ease,
-                child: Column(
-                  children: [
-                    for (final (name, amount) in bills)
-                      Padding(
-                        key: ObjectKey(name),
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: name,
-                                decoration: const InputDecoration(
-                                  labelText: 'Fixed cost',
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: amount,
-                                onChanged: (_) => setState(() {}),
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
-                                decoration: const InputDecoration(
-                                  labelText: 'Amount',
-                                  prefixText: '₹ ',
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Remove fixed cost',
-                              icon: const Icon(Icons.close),
-                              onPressed: () {
-                                setState(() => bills.remove((name, amount)));
-                                WidgetsBinding.instance.addPostFrameCallback((
-                                  _,
-                                ) {
-                                  name.dispose();
-                                  amount.dispose();
-                                });
-                              },
-                            ),
-                          ],
+              for (final (name, amount) in bills)
+                Padding(
+                  key: ObjectKey(name),
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: name,
+                          decoration: const InputDecoration(
+                            labelText: 'Fixed cost',
+                          ),
                         ),
                       ),
-                  ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: amount,
+                          onChanged: (_) => setState(() {}),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Amount',
+                            prefixText: '₹ ',
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove fixed cost',
+                        icon: const Icon(Icons.close),
+                        onPressed: () {
+                          setState(() => bills.remove((name, amount)));
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            name.dispose();
+                            amount.dispose();
+                          });
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               TextButton.icon(
                 onPressed: () => setState(
                   () => bills.add((
@@ -1026,17 +989,11 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                 label: const Text('Add fixed cost'),
               ),
 
-              AnimatedSize(
-                alignment: Alignment.topCenter,
-                duration: ExpenseMotion.duration(context, ExpenseMotion.change),
-                curve: ExpenseMotion.ease,
-                child: error == null
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Semantics(liveRegion: true, child: Text(error!)),
-                      ),
-              ),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Semantics(liveRegion: true, child: Text(error!)),
+                ),
               const SizedBox(height: ExpenseSpace.section),
               FilledButton(
                 onPressed: saving ? null : _save,

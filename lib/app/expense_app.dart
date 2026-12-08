@@ -28,14 +28,11 @@ final _router = GoRouter(
           if (!ExpenseMotion.enabled(context)) return child;
           final position = animation.drive(
             Tween(
-              begin: const Offset(0, .025),
+              begin: const Offset(0, .06),
               end: Offset.zero,
             ).chain(CurveTween(curve: ExpenseMotion.ease)),
           );
-          return FadeTransition(
-            opacity: animation.drive(CurveTween(curve: ExpenseMotion.ease)),
-            child: SlideTransition(position: position, child: child),
-          );
+          return SlideTransition(position: position, child: child);
         },
       ),
     ),

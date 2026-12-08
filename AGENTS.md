@@ -19,7 +19,7 @@ Use [the accounting formulas and acceptance example](docs/architecture.md#rollin
 - Use dark ink for positive progress on blue and emerald for Savings. Use deep amber as the daily budget runs low and coral-red for overspending. Pair progress bars with amounts or text such as “₹150 over”. Keep an exact zero distinguishable from a deficit.
 - Place a Bento summary over two columns of category cards. Allow one column when large text or a narrow window needs it. Below the cards, use a horizontal date-pill strip, compact date-picker dialog and daily list. Keep selection and scroll position through a save.
 - Keep Add expense within thumb reach. Open an amount-first bottom sheet with a custom numpad, category chips and a visible Save action. Keep the note optional and expose the date and time in Details. Support hardware digits, Backspace, Enter, keyboard focus and screen-reader labels on desktop and mobile.
-- Target under three seconds from tapping Add to saving a familiar amount with the category already selected. A tap should give immediate feedback. Use the shared motion settings for press feedback, overlays, expansion, and balance updates. Keep input and saves immediate. Respect reduced motion and retain the draft on a failed write. Close the sheet on a successful local commit.
+- Target under three seconds from tapping Add to saving a familiar amount with the category already selected. A tap should give immediate feedback. Use shared motion timings for navigation, overlays and expanding details. Keep Material press feedback and update keypad input, errors and balances immediately. Respect reduced motion and retain the draft on a failed write. Close the sheet on a successful local commit.
 
 ## Engineering workflow
 
