@@ -197,11 +197,11 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
           return KeyEventResult.handled;
         },
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
+          padding: const EdgeInsets.fromLTRB(
             ExpenseSpace.inset,
             ExpenseSpace.gap,
             ExpenseSpace.inset,
-            ExpenseSpace.inset + MediaQuery.viewInsetsOf(context).bottom,
+            ExpenseSpace.inset,
           ),
           child: Center(
             child: ConstrainedBox(
@@ -344,7 +344,9 @@ class _EntrySheetState extends ConsumerState<EntrySheet> {
                                 onPressed: saving
                                     ? null
                                     : () {
-                                        focus.requestFocus();
+                                        if (!focus.hasPrimaryFocus) {
+                                          focus.requestFocus();
+                                        }
                                         _key(key);
                                       },
                                 child: key == '⌫'

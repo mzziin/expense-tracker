@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../design/expense_motion.dart';
+import '../../../design/keyboard_viewport.dart';
 
 Future<String?> showNameDialog(
   BuildContext context, {
@@ -13,35 +13,39 @@ Future<String?> showNameDialog(
   var name = initialName;
   return showDialog<String>(
     context: context,
-    animationStyle: ExpenseMotion.overlay(context),
+    animationStyle: AnimationStyle.noAnimation,
     builder: (context) {
       void submit() {
         if (form.currentState!.validate()) Navigator.pop(context, name.trim());
       }
 
-      return AlertDialog(
-        title: Text(title),
-        content: Form(
-          key: form,
-          child: TextFormField(
-            initialValue: initialName,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            onChanged: (value) => name = value,
-            onFieldSubmitted: (_) => submit(),
-            validator: (value) =>
-                value == null || value.trim().isEmpty ? 'Enter a name.' : null,
-            decoration: InputDecoration(labelText: label),
+      return KeyboardViewport(
+        child: AlertDialog(
+          scrollable: true,
+          title: Text(title),
+          content: Form(
+            key: form,
+            child: TextFormField(
+              initialValue: initialName,
+              autofocus: true,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              onChanged: (value) => name = value,
+              onFieldSubmitted: (_) => submit(),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter a name.'
+                  : null,
+              decoration: InputDecoration(labelText: label),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(onPressed: submit, child: Text(action)),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(onPressed: submit, child: Text(action)),
-        ],
       );
     },
   );

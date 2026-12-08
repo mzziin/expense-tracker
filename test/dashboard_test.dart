@@ -179,6 +179,32 @@ void main() {
 
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Note and date'));
+    await tester.pumpAndSettle();
+    final note = find.widgetWithText(TextField, 'Note (optional)');
+    await tester.enterText(note, 'Keyboard draft');
+    final noteInput = find.descendant(
+      of: note,
+      matching: find.byType(EditableText),
+    );
+    final sheetViewport = find
+        .ancestor(of: note, matching: find.byType(SingleChildScrollView))
+        .first;
+    addTearDown(tester.view.resetViewInsets);
+    for (final inset in [160.0, 350.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      await tester.pump();
+      expect(
+        tester.getBottomLeft(sheetViewport).dy,
+        lessThanOrEqualTo(1000 - inset),
+      );
+      expect(tester.widget<EditableText>(noteInput).focusNode.hasFocus, isTrue);
+      expect(find.text('Keyboard draft'), findsOneWidget);
+    }
+    tester.view.resetViewInsets();
+    await tester.enterText(note, '');
+    await tester.tap(find.text('Note and date'));
+    await tester.pumpAndSettle();
     for (final (digit, draft) in [('1', '₹1'), ('2', '₹12'), ('0', '₹120')]) {
       await tester.tap(find.widgetWithText(FilledButton, digit));
       await tester.pump();

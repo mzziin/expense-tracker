@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'ledger_providers.dart';
 import '../../../design/expense_theme.dart';
 import '../../../design/expense_motion.dart';
+import '../../../design/keyboard_viewport.dart';
 import '../domain/ledger.dart';
 import 'entry_sheet.dart';
 import 'balance_card.dart';
@@ -107,13 +108,15 @@ class _DashboardState extends ConsumerState<Dashboard>
       isScrollControlled: true,
       useSafeArea: true,
       sheetAnimationStyle: ExpenseMotion.overlay(context),
-      builder: (_) => EntrySheet(
-        tags: ledger.tags,
-        date: selected,
-        selectedBudget: selectedBudget,
-        initialTag: tag ?? lastTag ?? ledger.tags.firstOrNull?.id,
-        entry: entry,
-        kind: kind,
+      builder: (_) => KeyboardViewport(
+        child: EntrySheet(
+          tags: ledger.tags,
+          date: selected,
+          selectedBudget: selectedBudget,
+          initialTag: tag ?? lastTag ?? ledger.tags.firstOrNull?.id,
+          entry: entry,
+          kind: kind,
+        ),
       ),
     );
     if (usedTag != null && mounted) setState(() => lastTag = usedTag);

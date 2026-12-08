@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../../design/expense_motion.dart';
 import '../../../design/expense_theme.dart';
+import '../../../design/keyboard_viewport.dart';
 import '../domain/ledger.dart';
 import 'budget_duration_field.dart';
 
@@ -14,7 +15,9 @@ Future<int?> showBudgetEditor(
 ) => showDialog<int>(
   context: context,
   animationStyle: ExpenseMotion.overlay(context),
-  builder: (_) => _BudgetEditor(period: period, initialName: name, save: save),
+  builder: (_) => KeyboardViewport(
+    child: _BudgetEditor(period: period, initialName: name, save: save),
+  ),
 );
 
 class _BudgetEditor extends StatefulWidget {
