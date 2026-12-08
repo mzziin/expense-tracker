@@ -202,7 +202,8 @@ void main() {
     await tester.tap(find.text('Save budget'));
     await tester.pump();
     await settleLedger();
-    expect(find.text('Campus allowance'), findsOneWidget);
+    expect(find.text('Campus allowance'), findsNothing);
+    expect(find.byTooltip('Edit budget'), findsOneWidget);
     expect(find.textContaining('Campus allowance ·'), findsOneWidget);
     expect(find.text('10 days left'), findsOneWidget);
     expect(find.text('₹275'), findsOneWidget);

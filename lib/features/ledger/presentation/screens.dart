@@ -337,17 +337,17 @@ class _DashboardState extends ConsumerState<Dashboard>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (balancePeriod != null)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _budgetTitle(balancePeriod),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          balanceDay == today
+                              ? 'Today’s Remaining Budget'
+                              : 'Remaining Budget on ${DateFormat.MMMd().format(balanceDay)}',
+                          style: const TextStyle(color: ExpenseColors.ink),
                         ),
+                      ),
+                      if (balancePeriod != null)
                         IconButton(
                           tooltip: 'Edit budget',
                           onPressed: deletingBudget
@@ -355,22 +355,7 @@ class _DashboardState extends ConsumerState<Dashboard>
                               : () => _editBudget(balancePeriod),
                           icon: const Icon(Icons.edit_outlined, size: 20),
                         ),
-                      ],
-                    ),
-                  Text(
-                    DateFormat('EEE, MMM d').format(balanceDay).toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 1.6,
-                      color: ExpenseColors.muted,
-                    ),
-                  ),
-                  const SizedBox(height: ExpenseSpace.section),
-                  Text(
-                    balanceDay == today
-                        ? 'Today’s Remaining Budget'
-                        : 'Remaining Budget on ${DateFormat.MMMd().format(balanceDay)}',
-                    style: const TextStyle(color: ExpenseColors.ink),
+                    ],
                   ),
                   if (budget == null) ...[
                     const BalanceAmount('₹—'),
