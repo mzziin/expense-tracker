@@ -80,4 +80,6 @@ Use a nullable period reference for purchases or transfers entered on a past dat
 
 Use a transaction and stable operation ID for setup so retrying Save cannot duplicate the period or its fixed costs. Use stable entry IDs for quick-add retries and restore the same entry on Undo. Index by local date and by period/date. Derive balances from committed facts, then update the affected Riverpod views without resetting the date, scroll position or keypad.
 
+An expense save checks its prior or selected period directly and only searches for a covering period when the date needs an assignment. The live dashboard consumes a consistent ledger snapshot. It indexes entries once per snapshot by period and civil day, reuses those lookups when the date or filter changes, and builds category rows and entry tiles as they approach the viewport.
+
 Use Drift with native SQLite on Android and Linux. For Chrome, ship the matching SQLite WASM and Drift worker assets. Cache the app shell, renderer, fonts and database assets needed to reopen offline after the first successful load. Verify persistence across a browser reload. See [Drift platform support](https://drift.simonbinder.eu/platforms/), [Drift web setup](https://drift.simonbinder.eu/platforms/web/) and [project verification commands](../AGENTS.md).

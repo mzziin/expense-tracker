@@ -80,11 +80,26 @@ class LedgerEntry {
 }
 
 class Ledger {
-  const Ledger(this.periods, this.tags, this.entries);
+  Ledger(this.periods, this.tags, this.entries);
 
   final List<BudgetPeriod> periods;
   final List<ExpenseTag> tags;
   final List<LedgerEntry> entries;
+
+  late final _labels = {for (final tag in tags) tag.id: tag.label};
+  late final _index = _LedgerIndex(entries);
+
+  String? tagLabel(int? id) => _labels[id];
+  int get totalSaved => _index.totalSaved;
+  Iterable<LedgerEntry> entriesFor(int periodId) =>
+      _index.byPeriod[periodId] ?? const [];
+  List<LedgerEntry> entriesOn(DateTime day, int? periodId) =>
+      _index.byDay[(day, periodId)] ?? const [];
+  int purchaseTotalOn(DateTime day, int? periodId) =>
+      _index.purchases[(day, periodId)] ?? 0;
+  Map<int, int> tagTotalsFor(int periodId) =>
+      _index.tagsByPeriod[periodId] ?? const {};
+  Map<int, int> tagTotalsOn(DateTime day) => _index.tagsByDay[day] ?? const {};
 
   BudgetPeriod? periodFor(DateTime date) {
     BudgetPeriod? selected;
@@ -96,6 +111,45 @@ class Ledger {
       }
     }
     return selected;
+  }
+}
+
+// Index a snapshot once so date and category changes don't rescan its history.
+class _LedgerIndex {
+  _LedgerIndex(List<LedgerEntry> entries) {
+    for (final entry in entries) {
+      final day = civilDay(entry.at);
+      final period = entry.periodId;
+      final key = (day, period);
+      (byDay[key] ??= []).add(entry);
+      if (period != null) (byPeriod[period] ??= []).add(entry);
+      if (entry.kind == EntryKind.purchase) {
+        purchases.update(
+          key,
+          (amount) => amount + entry.amount,
+          ifAbsent: () => entry.amount,
+        );
+      }
+      if (entry.kind == EntryKind.savings) totalSaved += entry.amount;
+      final tag = entry.tagId;
+      if (tag != null) {
+        _addTagTotal(tagsByDay[day] ??= {}, tag, entry.amount);
+        if (period != null) {
+          _addTagTotal(tagsByPeriod[period] ??= {}, tag, entry.amount);
+        }
+      }
+    }
+  }
+
+  final byPeriod = <int, List<LedgerEntry>>{};
+  final byDay = <(DateTime, int?), List<LedgerEntry>>{};
+  final purchases = <(DateTime, int?), int>{};
+  final tagsByPeriod = <int, Map<int, int>>{};
+  final tagsByDay = <DateTime, Map<int, int>>{};
+  int totalSaved = 0;
+
+  void _addTagTotal(Map<int, int> totals, int tag, int amount) {
+    totals.update(tag, (total) => total + amount, ifAbsent: () => amount);
   }
 }
 

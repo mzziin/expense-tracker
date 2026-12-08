@@ -18,16 +18,21 @@ import 'budget_duration_field.dart';
 import 'budget_editor_dialog.dart';
 import 'name_dialog.dart';
 
+final _rupeeFormat = NumberFormat.decimalPattern('en_IN');
+final _shortDateFormat = DateFormat.MMMd();
+final _fullDateFormat = DateFormat.yMMMd();
+final _timeFormat = DateFormat.jm();
+
 String money(int paise) {
   final absolute = paise.abs();
-  final rupees = NumberFormat.decimalPattern('en_IN').format(absolute ~/ 100);
+  final rupees = _rupeeFormat.format(absolute ~/ 100);
   final fraction = absolute % 100;
   return '${paise < 0 ? '−' : ''}₹$rupees'
       '${fraction == 0 ? '' : '.${fraction.toString().padLeft(2, '0')}'}';
 }
 
 String _budgetTitle(BudgetPeriod period) =>
-    period.name ?? 'Budget from ${DateFormat.yMMMd().format(period.start)}';
+    period.name ?? 'Budget from ${_fullDateFormat.format(period.start)}';
 
 void showFailure(BuildContext context, Object error) {
   ScaffoldMessenger.of(context).showSnackBar(
@@ -51,7 +56,7 @@ class _DashboardState extends ConsumerState<Dashboard>
   DateTime today = civilDay(DateTime.now());
   DateTime selected = civilDay(DateTime.now());
   Timer? midnight;
-  int? tag;
+  final _categoryFilter = ValueNotifier<int?>(null);
   int? lastTag;
   int? historyPeriod;
   bool deletingBudget = false;
@@ -90,6 +95,7 @@ class _DashboardState extends ConsumerState<Dashboard>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     midnight?.cancel();
+    _categoryFilter.dispose();
     super.dispose();
   }
 
@@ -113,13 +119,14 @@ class _DashboardState extends ConsumerState<Dashboard>
           tags: ledger.tags,
           date: selected,
           selectedBudget: selectedBudget,
-          initialTag: tag ?? lastTag ?? ledger.tags.firstOrNull?.id,
+          initialTag:
+              _categoryFilter.value ?? lastTag ?? ledger.tags.firstOrNull?.id,
           entry: entry,
           kind: kind,
         ),
       ),
     );
-    if (usedTag != null && mounted) setState(() => lastTag = usedTag);
+    if (usedTag != null && mounted) lastTag = usedTag;
   }
 
   Future<void> _addCategory() async {
@@ -220,8 +227,8 @@ class _DashboardState extends ConsumerState<Dashboard>
       builder: (context) => AlertDialog(
         title: const Text('Delete budget?'),
         content: Text(
-          'Delete “${_budgetTitle(period)}” from ${DateFormat.yMMMd().format(period.start)} '
-          'to ${DateFormat.yMMMd().format(period.end)}? This permanently '
+          'Delete “${_budgetTitle(period)}” from ${_fullDateFormat.format(period.start)} '
+          'to ${_fullDateFormat.format(period.end)}? This permanently '
           'deletes its expenses, Savings transfers, top-ups and fixed costs.',
         ),
         actions: [
@@ -350,487 +357,498 @@ class _DashboardState extends ConsumerState<Dashboard>
         : today;
     final budget = balancePeriod == null
         ? null
-        : DailyBudget.calculate(balancePeriod, balanceDay, ledger.entries);
+        : DailyBudget.calculate(
+            balancePeriod,
+            balanceDay,
+            ledger.entriesFor(balancePeriod.id),
+          );
     final period = chosenPeriod ?? ledger.periodFor(selected);
     final dateBudget = period != null && period.covers(selected)
         ? (period.id == balancePeriod?.id && selected == balanceDay
               ? budget
-              : DailyBudget.calculate(period, selected, ledger.entries))
+              : DailyBudget.calculate(
+                  period,
+                  selected,
+                  ledger.entriesFor(period.id),
+                ))
         : null;
     final lookupPeriod = dateBudget == null
         ? ledger.periodFor(selected)
         : period;
-    final matching = <LedgerEntry>[];
-    final totalsByTag = <int, int>{};
-    var dailyTotal = 0;
-    var filteredTotal = 0;
-    var saved = 0;
-    for (final entry in ledger.entries) {
-      final entryDay = civilDay(entry.at);
-      if (entry.kind == EntryKind.savings) saved += entry.amount;
-      if (entryDay == selected && entry.periodId == lookupPeriod?.id) {
-        if (entry.kind == EntryKind.purchase) dailyTotal += entry.amount;
-        if (tag == null || entry.tagId == tag) {
-          matching.add(entry);
-          filteredTotal += entry.amount;
-        }
-      }
-      final tagId = entry.tagId;
-      if (tagId != null &&
-          (period == null
-              ? entryDay == selected
-              : entry.periodId == period.id)) {
-        totalsByTag[tagId] = (totalsByTag[tagId] ?? 0) + entry.amount;
-      }
-    }
+    final dayEntries = ledger.entriesOn(selected, lookupPeriod?.id);
+    final totalsByTag = period == null
+        ? ledger.tagTotalsOn(selected)
+        : ledger.tagTotalsFor(period.id);
+    final saved = ledger.totalSaved;
     final color = budget == null || budget.remaining > budget.opening ~/ 4
         ? ExpenseColors.ink
         : budget.remaining < 0
         ? ExpenseColors.overspent
         : ExpenseColors.low;
 
+    final summary = <Widget>[
+      BalanceCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    balanceDay == today
+                        ? 'Today’s Remaining Budget'
+                        : 'Remaining Budget on ${_shortDateFormat.format(balanceDay)}',
+                    style: const TextStyle(color: ExpenseColors.ink),
+                  ),
+                ),
+                if (balancePeriod != null)
+                  IconButton(
+                    tooltip: 'Edit budget',
+                    onPressed: deletingBudget
+                        ? null
+                        : () => _editBudget(balancePeriod),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                  ),
+              ],
+            ),
+            if (budget == null) ...[
+              const BalanceAmount('₹—'),
+              const SizedBox(height: ExpenseSpace.gap),
+              FilledButton(
+                onPressed: () => context.push('/setup'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: ExpenseColors.ink,
+                  foregroundColor: ExpenseColors.surface,
+                ),
+                child: const Text('Start budget'),
+              ),
+            ] else ...[
+              const SizedBox(height: 8),
+              BalanceAmount(
+                money(budget.remaining),
+                color: budget.remaining < 0 ? color : null,
+                semanticsLabel: budget.remaining < 0
+                    ? '${money(-budget.remaining)} over'
+                    : null,
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(
+                value: budget.opening > 0
+                    ? (budget.remaining / budget.opening).clamp(0.0, 1.0)
+                    : 0,
+                borderRadius: BorderRadius.circular(8),
+                color: color,
+                backgroundColor: ExpenseColors.track,
+                semanticsLabel: 'Share of the daily budget remaining',
+              ),
+              const SizedBox(height: ExpenseSpace.section),
+              Wrap(
+                spacing: 20,
+                runSpacing: 8,
+                children: [
+                  Text('${money(budget.pool)} spendable'),
+                  Text(
+                    balanceDay == today
+                        ? '${budget.daysLeft} ${budget.daysLeft == 1 ? 'day' : 'days'} left'
+                        : 'Period ended',
+                  ),
+                  Text('Ends ${_fullDateFormat.format(balancePeriod!.end)}'),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = 8.0;
+          const fixedCostsPeek = 56.0;
+          final canTopUp = active != null && balancePeriod?.id == active.id;
+          final width = constraints.maxWidth;
+          final compact = canTopUp && width >= 240 && width < 480;
+          final topUpWidth = compact ? (width * .30).clamp(88.0, 124.0) : null;
+          final savingsWidth = topUpWidth == null
+              ? null
+              : width - topUpWidth - gap * 2 - fixedCostsPeek;
+          final compactPadding = compact
+              ? OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                )
+              : null;
+          final scrollBehavior = ScrollConfiguration.of(context);
+          return ScrollConfiguration(
+            behavior: scrollBehavior.copyWith(
+              dragDevices: {
+                ...scrollBehavior.dragDevices,
+                PointerDeviceKind.mouse,
+              },
+            ),
+            child: SingleChildScrollView(
+              key: const ValueKey('budget-actions'),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: gap,
+                children: [
+                  if (canTopUp)
+                    SizedBox(
+                      width: topUpWidth,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _add(ledger, kind: EntryKind.topUp),
+                        style: compactPadding,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Top up'),
+                      ),
+                    ),
+                  SizedBox(
+                    width: savingsWidth,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _add(ledger, kind: EntryKind.savings),
+                      style: compactPadding,
+                      icon: const Icon(
+                        Icons.savings_outlined,
+                        color: ExpenseColors.savings,
+                      ),
+                      label: Text(
+                        'Savings · ${money(saved)}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: balancePeriod == null
+                        ? null
+                        : () => _showFixedCosts(balancePeriod),
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: const Text('Fixed costs'),
+                  ),
+                  if (balancePeriod != null)
+                    OutlinedButton.icon(
+                      onPressed: deletingBudget
+                          ? null
+                          : () => _deleteBudget(balancePeriod),
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Delete budget'),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+      const SizedBox(height: ExpenseSpace.section),
+      if (ledger.periods.length > 1 ||
+          (ledger.periods.isNotEmpty && active == null))
+        DropdownButton<int>(
+          value: balancePeriod?.id,
+          hint: const Text('Budget history'),
+          isExpanded: true,
+          items: ledger.periods.reversed
+              .map(
+                (item) => DropdownMenuItem(
+                  value: item.id,
+                  child: Text(
+                    item.name == null
+                        ? _budgetTitle(item)
+                        : '${item.name} · ${_shortDateFormat.format(item.start)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: (id) {
+            final chosen = ledger.periods.firstWhere((item) => item.id == id);
+            setState(() {
+              historyPeriod = id;
+              selected = today.isAfter(chosen.end) ? chosen.end : today;
+            });
+          },
+        ),
+      if (dateBudget != null &&
+          (selected != balanceDay || period?.id != balancePeriod?.id))
+        Text(
+          '${_shortDateFormat.format(selected)} · ${money(dateBudget.remaining)} daily remaining · ${money(dateBudget.pool)} spendable',
+        ),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Categories',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Add category',
+            onPressed: _addCategory,
+            icon: const Icon(Icons.add, size: 20),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+    ];
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 700),
-        child: ListView(
+        child: LayoutBuilder(
+          builder: (context, constraints) => ValueListenableBuilder<int?>(
+            valueListenable: _categoryFilter,
+            child: SliverList.list(
+              addSemanticIndexes: false,
+              children: summary,
+            ),
+            builder: (context, tag, summary) => _activity(
+              ledger,
+              lookupPeriod?.id,
+              dayEntries,
+              totalsByTag,
+              constraints.maxWidth - ExpenseSpace.inset * 2,
+              tag,
+              summary!,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _activity(
+    Ledger ledger,
+    int? lookupPeriodId,
+    List<LedgerEntry> dayEntries,
+    Map<int, int> totalsByTag,
+    double width,
+    int? tag,
+    Widget summary,
+  ) {
+    final matching = tag == null
+        ? dayEntries
+        : dayEntries.where((entry) => entry.tagId == tag).toList();
+    final dailyTotal = ledger.purchaseTotalOn(selected, lookupPeriodId);
+    final filteredTotal = tag == null
+        ? 0
+        : matching.fold(0, (total, entry) => total + entry.amount);
+    final columns =
+        width < 310 || MediaQuery.textScalerOf(context).scale(1) > 1.4 ? 1 : 2;
+    Widget card(ExpenseTag category) {
+      final total = totalsByTag[category.id] ?? 0;
+      final compact = columns == 2 && width < 380;
+      final icon = CircleAvatar(
+        radius: 14,
+        backgroundColor: category.label == 'Food'
+            ? ExpenseColors.sky
+            : ExpenseColors.lavender,
+        foregroundColor: ExpenseColors.ink,
+        child: Icon(
+          category.label == 'Food'
+              ? Icons.restaurant_rounded
+              : category.label == 'Miscellaneous'
+              ? Icons.grid_view_rounded
+              : Icons.sell_outlined,
+          size: 16,
+        ),
+      );
+      final label = category.label == 'Miscellaneous'
+          ? FittedBox(
+              alignment: AlignmentDirectional.centerStart,
+              fit: BoxFit.scaleDown,
+              child: Text(category.label, maxLines: 1),
+            )
+          : Text(category.label);
+      return _Panel(
+        onTap: () =>
+            _categoryFilter.value = tag == category.id ? null : category.id,
+        color: tag == category.id ? ExpenseColors.lavender : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (compact) ...[
+              icon,
+              const SizedBox(height: 5),
+              label,
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  icon,
+                  const SizedBox(width: 8),
+                  Expanded(child: label),
+                ],
+              ),
+            const SizedBox(height: ExpenseSpace.tight),
+            if (columns == 2) const Spacer(),
+            Text(
+              money(total),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final categories = SliverList.builder(
+      addSemanticIndexes: false,
+      itemCount: (ledger.tags.length + columns - 1) ~/ columns,
+      itemBuilder: (context, row) {
+        final start = row * columns;
+        return Padding(
+          padding: EdgeInsets.only(top: row == 0 ? 0 : 12),
+          child: columns == 1
+              ? card(ledger.tags[start])
+              : IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var column = 0; column < columns; column++) ...[
+                        if (column > 0) const SizedBox(width: 12),
+                        Expanded(
+                          child: start + column < ledger.tags.length
+                              ? card(ledger.tags[start + column])
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+        );
+      },
+    );
+    final dailyHeader = <Widget>[
+      const SizedBox(height: ExpenseSpace.section),
+      Row(
+        children: [
+          IconButton(
+            tooltip: 'Choose date',
+            icon: const Icon(Icons.calendar_today_outlined),
+            onPressed: () async {
+              final picked = await chooseDate(context, selected);
+              if (picked != null && mounted) {
+                setState(() {
+                  selected = civilDay(picked);
+                });
+              }
+            },
+          ),
+          Expanded(
+            child: SizedBox(
+              height: 52,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                children: [
+                  for (final day in {
+                    if (today.difference(selected).inDays >= 7) selected,
+                    for (var offset = 0; offset < 7; offset++)
+                      today.subtract(Duration(days: offset)),
+                  })
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: ChoiceChip(
+                        label: Text(
+                          day == today ? 'Today' : _shortDateFormat.format(day),
+                        ),
+                        selected: selected == day,
+                        onSelected: (_) => setState(() {
+                          selected = day;
+                        }),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: ExpenseSpace.gap),
+      Text(
+        'Daily spending · ${money(dailyTotal)}',
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
+      if (tag != null)
+        TextButton(
+          onPressed: () => _categoryFilter.value = null,
+          child: Text('Filtered · ${money(filteredTotal)} · Clear'),
+        ),
+      if (matching.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 20),
+          child: Text('No entries for this date.'),
+        ),
+    ];
+    final entries = SliverList.builder(
+      itemCount: matching.length,
+      itemBuilder: (context, index) {
+        final entry = matching[index];
+        final label = _entryLabel(entry, ledger);
+        return ListTile(
+          key: ValueKey(entry.id),
+          leading: CircleAvatar(
+            backgroundColor: ExpenseColors.lavender,
+            child: Icon(
+              entry.kind == EntryKind.purchase
+                  ? Icons.north_east_rounded
+                  : Icons.savings_outlined,
+              size: 18,
+            ),
+          ),
+          contentPadding: EdgeInsets.zero,
+          title: Text(entry.note ?? label),
+          subtitle: Text('$label · ${_timeFormat.format(entry.at)}'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(money(entry.amount), style: tabularMoney),
+              PopupMenuButton<String>(
+                tooltip: 'Entry actions',
+                onSelected: (selection) => selection == 'edit'
+                    ? _add(ledger, entry: entry)
+                    : _remove(entry),
+                itemBuilder: (_) => [
+                  if (entry.kind != EntryKind.topUp)
+                    const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+              ),
+            ],
+          ),
+          onTap: entry.kind == EntryKind.topUp
+              ? null
+              : () => _add(ledger, entry: entry),
+        );
+      },
+    );
+
+    return CustomScrollView(
+      semanticChildCount: matching.length,
+      slivers: [
+        SliverPadding(
           padding: const EdgeInsets.fromLTRB(
             ExpenseSpace.inset,
             ExpenseSpace.gap,
             ExpenseSpace.inset,
             108,
           ),
-          children: [
-            BalanceCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          balanceDay == today
-                              ? 'Today’s Remaining Budget'
-                              : 'Remaining Budget on ${DateFormat.MMMd().format(balanceDay)}',
-                          style: const TextStyle(color: ExpenseColors.ink),
-                        ),
-                      ),
-                      if (balancePeriod != null)
-                        IconButton(
-                          tooltip: 'Edit budget',
-                          onPressed: deletingBudget
-                              ? null
-                              : () => _editBudget(balancePeriod),
-                          icon: const Icon(Icons.edit_outlined, size: 20),
-                        ),
-                    ],
-                  ),
-                  if (budget == null) ...[
-                    const BalanceAmount('₹—'),
-                    const SizedBox(height: ExpenseSpace.gap),
-                    FilledButton(
-                      onPressed: () => context.push('/setup'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: ExpenseColors.ink,
-                        foregroundColor: ExpenseColors.surface,
-                      ),
-                      child: const Text('Start budget'),
-                    ),
-                  ] else ...[
-                    const SizedBox(height: 8),
-                    BalanceAmount(
-                      money(budget.remaining),
-                      color: budget.remaining < 0 ? color : null,
-                      semanticsLabel: budget.remaining < 0
-                          ? '${money(-budget.remaining)} over'
-                          : null,
-                    ),
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      value: budget.opening > 0
-                          ? (budget.remaining / budget.opening).clamp(0.0, 1.0)
-                          : 0,
-                      borderRadius: BorderRadius.circular(8),
-                      color: color,
-                      backgroundColor: ExpenseColors.track,
-                      semanticsLabel: 'Share of the daily budget remaining',
-                    ),
-                    const SizedBox(height: ExpenseSpace.section),
-                    Wrap(
-                      spacing: 20,
-                      runSpacing: 8,
-                      children: [
-                        Text('${money(budget.pool)} spendable'),
-                        Text(
-                          balanceDay == today
-                              ? '${budget.daysLeft} ${budget.daysLeft == 1 ? 'day' : 'days'} left'
-                              : 'Period ended',
-                        ),
-                        Text(
-                          'Ends ${DateFormat.yMMMd().format(balancePeriod!.end)}',
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const gap = 8.0;
-                const fixedCostsPeek = 56.0;
-                final canTopUp =
-                    active != null && balancePeriod?.id == active.id;
-                final width = constraints.maxWidth;
-                final compact = canTopUp && width >= 240 && width < 480;
-                final topUpWidth = compact
-                    ? (width * .30).clamp(88.0, 124.0)
-                    : null;
-                final savingsWidth = topUpWidth == null
-                    ? null
-                    : width - topUpWidth - gap * 2 - fixedCostsPeek;
-                final compactPadding = compact
-                    ? OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      )
-                    : null;
-                final scrollBehavior = ScrollConfiguration.of(context);
-                return ScrollConfiguration(
-                  behavior: scrollBehavior.copyWith(
-                    dragDevices: {
-                      ...scrollBehavior.dragDevices,
-                      PointerDeviceKind.mouse,
-                    },
-                  ),
-                  child: SingleChildScrollView(
-                    key: const ValueKey('budget-actions'),
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      spacing: gap,
-                      children: [
-                        if (canTopUp)
-                          SizedBox(
-                            width: topUpWidth,
-                            child: OutlinedButton.icon(
-                              onPressed: () =>
-                                  _add(ledger, kind: EntryKind.topUp),
-                              style: compactPadding,
-                              icon: const Icon(Icons.add),
-                              label: const Text('Top up'),
-                            ),
-                          ),
-                        SizedBox(
-                          width: savingsWidth,
-                          child: OutlinedButton.icon(
-                            onPressed: () =>
-                                _add(ledger, kind: EntryKind.savings),
-                            style: compactPadding,
-                            icon: const Icon(
-                              Icons.savings_outlined,
-                              color: ExpenseColors.savings,
-                            ),
-                            label: Text(
-                              'Savings · ${money(saved)}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: balancePeriod == null
-                              ? null
-                              : () => _showFixedCosts(balancePeriod),
-                          icon: const Icon(Icons.receipt_long_outlined),
-                          label: const Text('Fixed costs'),
-                        ),
-                        if (balancePeriod != null)
-                          OutlinedButton.icon(
-                            onPressed: deletingBudget
-                                ? null
-                                : () => _deleteBudget(balancePeriod),
-                            icon: const Icon(Icons.delete_outline),
-                            label: const Text('Delete budget'),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: ExpenseSpace.section),
-            if (ledger.periods.length > 1 ||
-                (ledger.periods.isNotEmpty && active == null))
-              DropdownButton<int>(
-                value: balancePeriod?.id,
-                hint: const Text('Budget history'),
-                isExpanded: true,
-                items: ledger.periods.reversed
-                    .map(
-                      (item) => DropdownMenuItem(
-                        value: item.id,
-                        child: Text(
-                          item.name == null
-                              ? _budgetTitle(item)
-                              : '${item.name} · ${DateFormat.MMMd().format(item.start)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (id) {
-                  final chosen = ledger.periods.firstWhere(
-                    (item) => item.id == id,
-                  );
-                  setState(() {
-                    historyPeriod = id;
-                    selected = today.isAfter(chosen.end) ? chosen.end : today;
-                  });
-                },
-              ),
-            if (dateBudget != null &&
-                (selected != balanceDay || period?.id != balancePeriod?.id))
-              Text(
-                '${DateFormat.MMMd().format(selected)} · ${money(dateBudget.remaining)} daily remaining · ${money(dateBudget.pool)} spendable',
-              ),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Categories',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Add category',
-                  onPressed: _addCategory,
-                  icon: const Icon(Icons.add, size: 20),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns =
-                    constraints.maxWidth < 310 ||
-                        MediaQuery.textScalerOf(context).scale(1) > 1.4
-                    ? 1
-                    : 2;
-                Widget card(ExpenseTag category) {
-                  final total = totalsByTag[category.id] ?? 0;
-                  final compact = columns == 2 && constraints.maxWidth < 380;
-                  final icon = CircleAvatar(
-                    radius: 14,
-                    backgroundColor: category.label == 'Food'
-                        ? ExpenseColors.sky
-                        : ExpenseColors.lavender,
-                    foregroundColor: ExpenseColors.ink,
-                    child: Icon(
-                      category.label == 'Food'
-                          ? Icons.restaurant_rounded
-                          : category.label == 'Miscellaneous'
-                          ? Icons.grid_view_rounded
-                          : Icons.sell_outlined,
-                      size: 16,
-                    ),
-                  );
-                  final label = category.label == 'Miscellaneous'
-                      ? FittedBox(
-                          alignment: AlignmentDirectional.centerStart,
-                          fit: BoxFit.scaleDown,
-                          child: Text(category.label, maxLines: 1),
-                        )
-                      : Text(category.label);
-                  return _Panel(
-                    onTap: () => setState(
-                      () => tag = tag == category.id ? null : category.id,
-                    ),
-                    color: tag == category.id ? ExpenseColors.lavender : null,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (compact) ...[
-                          icon,
-                          const SizedBox(height: 5),
-                          label,
-                        ] else
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              icon,
-                              const SizedBox(width: 8),
-                              Expanded(child: label),
-                            ],
-                          ),
-                        const SizedBox(height: ExpenseSpace.tight),
-                        const Spacer(),
-                        Text(
-                          money(total),
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return Column(
-                  children: [
-                    for (
-                      var start = 0;
-                      start < ledger.tags.length;
-                      start += columns
-                    )
-                      Padding(
-                        padding: EdgeInsets.only(top: start == 0 ? 0 : 12),
-                        child: IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              for (
-                                var column = 0;
-                                column < columns;
-                                column++
-                              ) ...[
-                                if (column > 0) const SizedBox(width: 12),
-                                Expanded(
-                                  child: start + column < ledger.tags.length
-                                      ? card(ledger.tags[start + column])
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: ExpenseSpace.section),
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Choose date',
-                  icon: const Icon(Icons.calendar_today_outlined),
-                  onPressed: () async {
-                    final picked = await chooseDate(context, selected);
-                    if (picked != null && mounted) {
-                      setState(() {
-                        selected = civilDay(picked);
-                      });
-                    }
-                  },
-                ),
-                Expanded(
-                  child: SizedBox(
-                    height: 52,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      reverse: true,
-                      children: [
-                        for (final day in {
-                          if (today.difference(selected).inDays >= 7) selected,
-                          for (var offset = 0; offset < 7; offset++)
-                            today.subtract(Duration(days: offset)),
-                        })
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: ChoiceChip(
-                              label: Text(
-                                day == today
-                                    ? 'Today'
-                                    : DateFormat.MMMd().format(day),
-                              ),
-                              selected: selected == day,
-                              onSelected: (_) => setState(() {
-                                selected = day;
-                              }),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: ExpenseSpace.gap),
-            Text(
-              'Daily spending · ${money(dailyTotal)}',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            if (tag != null)
-              TextButton(
-                onPressed: () => setState(() => tag = null),
-                child: Text('Filtered · ${money(filteredTotal)} · Clear'),
-              ),
-            if (matching.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text('No entries for this date.'),
-              ),
-            for (final entry in matching)
-              ListTile(
-                key: ValueKey(entry.id),
-                leading: CircleAvatar(
-                  backgroundColor: ExpenseColors.lavender,
-                  child: Icon(
-                    entry.kind == EntryKind.purchase
-                        ? Icons.north_east_rounded
-                        : Icons.savings_outlined,
-                    size: 18,
-                  ),
-                ),
-                contentPadding: EdgeInsets.zero,
-                title: Text(entry.note ?? _entryLabel(entry, ledger.tags)),
-                subtitle: Text(
-                  '${_entryLabel(entry, ledger.tags)} · ${DateFormat.jm().format(entry.at)}',
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(money(entry.amount), style: tabularMoney),
-                    PopupMenuButton<String>(
-                      tooltip: 'Entry actions',
-                      onSelected: (selection) => selection == 'edit'
-                          ? _add(ledger, entry: entry)
-                          : _remove(entry),
-                      itemBuilder: (_) => [
-                        if (entry.kind != EntryKind.topUp)
-                          const PopupMenuItem(
-                            value: 'edit',
-                            child: Text('Edit'),
-                          ),
-                        const PopupMenuItem(
-                          value: 'delete',
-                          child: Text('Delete'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                onTap: entry.kind == EntryKind.topUp
-                    ? null
-                    : () => _add(ledger, entry: entry),
-              ),
-          ],
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              summary,
+              categories,
+              SliverList.list(addSemanticIndexes: false, children: dailyHeader),
+              entries,
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
-  String _entryLabel(LedgerEntry entry, List<ExpenseTag> tags) =>
-      switch (entry.kind) {
-        EntryKind.purchase =>
-          tags.where((item) => item.id == entry.tagId).firstOrNull?.label ??
-              'Expense',
-        EntryKind.savings => 'Savings transfer',
-        EntryKind.topUp => 'Top-up',
-      };
+  String _entryLabel(LedgerEntry entry, Ledger ledger) => switch (entry.kind) {
+    EntryKind.purchase => ledger.tagLabel(entry.tagId) ?? 'Expense',
+    EntryKind.savings => 'Savings transfer',
+    EntryKind.topUp => 'Top-up',
+  };
 }
 
 Future<DateTime?> chooseDate(
@@ -985,7 +1003,7 @@ class _BudgetSetupState extends ConsumerState<BudgetSetup> {
                     Text('${money(pool)} spendable'),
                     if (days != null)
                       Text(
-                        '${DateFormat.MMMd().format(start)} – ${DateFormat.MMMd().format(BudgetPeriod.endDate(start, days))}',
+                        '${_shortDateFormat.format(start)} – ${_shortDateFormat.format(BudgetPeriod.endDate(start, days))}',
                       ),
                   ],
                 ),

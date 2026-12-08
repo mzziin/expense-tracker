@@ -6,7 +6,7 @@ abstract final class ExpenseMotion {
   static const ease = Curves.easeOutCubic;
 
   static bool enabled(BuildContext context) =>
-      !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
+      !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
   static Duration duration(BuildContext context, Duration value) =>
       enabled(context) ? value : Duration.zero;

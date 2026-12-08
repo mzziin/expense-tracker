@@ -186,6 +186,23 @@ void main() {
       await start('overlapping');
       await add('new-purchase', EntryKind.purchase, now);
 
+      final overlapping = await database.watch().first;
+      final firstDay = civilDay(now);
+      final newest = overlapping.periodFor(now)!;
+      final tag = before.tags.first.id;
+      expect(
+        overlapping.entriesOn(firstDay, first.id).map((entry) => entry.id),
+        unorderedEquals(['old-purchase', 'old-savings', 'old-top-up']),
+      );
+      expect(overlapping.purchaseTotalOn(firstDay, first.id), 1000);
+      expect(
+        overlapping.entriesOn(firstDay, newest.id).single.id,
+        'new-purchase',
+      );
+      expect(overlapping.tagTotalsFor(first.id)[tag], 1000);
+      expect(overlapping.tagTotalsOn(firstDay)[tag], 2000);
+      expect(overlapping.totalSaved, 1000);
+
       await database.deletePeriod(first.id);
       await database.deletePeriod(first.id);
       final after = await database.watch().first;
@@ -196,6 +213,8 @@ void main() {
         unorderedEquals(['unassigned-purchase', 'new-purchase']),
       );
       expect(after.tags.map((tag) => tag.id), before.tags.map((tag) => tag.id));
+      expect(after.purchaseTotalOn(civilDay(dayBefore), null), 1000);
+      expect(after.totalSaved, 0);
     },
   );
 
