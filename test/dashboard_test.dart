@@ -141,8 +141,8 @@ void main() {
     expect(find.text('Top up'), findsOneWidget);
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '1'));
-    await tester.tap(find.widgetWithText(FilledButton, '0'));
+    final amountField = find.widgetWithText(TextField, 'Amount');
+    await tester.enterText(amountField, '10');
     await tester.pump();
     await tester.tap(find.text('Save expense'));
     await tester.pump();
@@ -186,6 +186,22 @@ void main() {
     addTearDown(tester.view.resetPadding);
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
+    final amountInput = find.descendant(
+      of: amountField,
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(amountInput).focusNode.hasFocus, isTrue);
+    expect(
+      tester.widget<TextField>(amountField).keyboardType,
+      const TextInputType.numberWithOptions(decimal: true),
+    );
+    expect(find.widgetWithText(FilledButton, '1'), findsNothing);
+    await tester.enterText(amountField, '120,00');
+    await tester.pump();
+    expect(tester.widget<TextField>(amountField).controller!.text, '120.00');
+    await tester.enterText(amountField, '120.001');
+    await tester.pump();
+    expect(tester.widget<TextField>(amountField).controller!.text, '120.00');
     await tester.tap(find.text('Note and date'));
     await tester.pumpAndSettle();
     final note = find.widgetWithText(TextField, 'Note (optional)');
@@ -196,7 +212,6 @@ void main() {
     final sheetViewport = find
         .ancestor(of: note, matching: find.byType(SingleChildScrollView))
         .first;
-    final keypadButton = find.widgetWithText(FilledButton, '1');
     final initialTop = tester.getTopLeft(sheetViewport).dy;
     final dashboardButton = find.byType(FloatingActionButton);
     final dashboardBottom = tester.getBottomLeft(dashboardButton).dy;
@@ -218,28 +233,25 @@ void main() {
       expect(tester.getBottomLeft(dashboardButton).dy, dashboardBottom);
       expect(tester.widget<EditableText>(noteInput).focusNode.hasFocus, isTrue);
       expect(find.text('Keyboard draft'), findsOneWidget);
-      expect(keypadButton.hitTestable(), findsNothing);
+      expect(
+        tester.widget<EditableText>(amountInput).focusNode.hasFocus,
+        isFalse,
+      );
       previousTop = top;
       previousInset = inset;
     }
-    tester.view.viewInsets = const FakeViewPadding(bottom: 160);
-    await tester.pump();
-    expect(keypadButton.hitTestable(), findsNothing);
     tester.view.resetViewInsets();
     tester.view.padding = const FakeViewPadding(bottom: 24);
     await tester.pumpAndSettle();
     tester.view.resetViewPadding();
     tester.view.resetPadding();
-    expect(keypadButton.hitTestable(), findsOneWidget);
     await tester.enterText(note, '');
     await tester.tap(find.text('Note and date'));
     await tester.pumpAndSettle();
-    for (final (digit, draft) in [('1', '₹1'), ('2', '₹12'), ('0', '₹120')]) {
-      await tester.tap(find.widgetWithText(FilledButton, digit));
-      await tester.pump();
-      expect(find.text(draft), findsOneWidget);
-    }
-    await tester.tap(find.text('Save expense'));
+    expect(tester.widget<TextField>(amountField).controller!.text, '120.00');
+    await tester.tap(amountField);
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     await settleLedger();
     expect(find.text('₹80'), findsOneWidget);
