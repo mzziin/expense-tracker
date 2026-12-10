@@ -180,12 +180,15 @@ void main() {
     await tester.tap(find.byTooltip('Close fixed costs'));
     await tester.pumpAndSettle();
 
+    tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetPadding);
     await tester.tap(find.text('Add expense'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Note and date'));
     await tester.pumpAndSettle();
     final note = find.widgetWithText(TextField, 'Note (optional)');
-    await tester.enterText(note, 'Keyboard draft');
     final noteInput = find.descendant(
       of: note,
       matching: find.byType(EditableText),
@@ -193,19 +196,41 @@ void main() {
     final sheetViewport = find
         .ancestor(of: note, matching: find.byType(SingleChildScrollView))
         .first;
+    final keypadButton = find.widgetWithText(FilledButton, '1');
+    final initialTop = tester.getTopLeft(sheetViewport).dy;
+    final dashboardButton = find.byType(FloatingActionButton);
+    final dashboardBottom = tester.getBottomLeft(dashboardButton).dy;
+    await tester.enterText(note, 'Keyboard draft');
     addTearDown(tester.view.resetViewInsets);
-    for (final inset in [160.0, 350.0]) {
+    var previousTop = initialTop;
+    var previousInset = 0.0;
+    for (final inset in [0.0, 12.0, 40.0, 100.0, 160.0, 260.0, 350.0]) {
       tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      tester.view.padding = FakeViewPadding(bottom: (24 - inset).clamp(0, 24));
       await tester.pump();
+      final top = tester.getTopLeft(sheetViewport).dy;
+      expect(top, lessThanOrEqualTo(previousTop + 1));
+      expect(previousTop - top, lessThanOrEqualTo(inset - previousInset + 1));
       expect(
         tester.getBottomLeft(sheetViewport).dy,
         lessThanOrEqualTo(1000 - inset),
       );
+      expect(tester.getBottomLeft(dashboardButton).dy, dashboardBottom);
       expect(tester.widget<EditableText>(noteInput).focusNode.hasFocus, isTrue);
       expect(find.text('Keyboard draft'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, '1'), findsNothing);
+      expect(keypadButton.hitTestable(), findsNothing);
+      previousTop = top;
+      previousInset = inset;
     }
+    tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+    await tester.pump();
+    expect(keypadButton.hitTestable(), findsNothing);
     tester.view.resetViewInsets();
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    await tester.pumpAndSettle();
+    tester.view.resetViewPadding();
+    tester.view.resetPadding();
+    expect(keypadButton.hitTestable(), findsOneWidget);
     await tester.enterText(note, '');
     await tester.tap(find.text('Note and date'));
     await tester.pumpAndSettle();

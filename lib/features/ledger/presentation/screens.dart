@@ -454,6 +454,7 @@ ${preview.net > preview.balance
     final data = ref.watch(ledgerProvider);
     final ledger = data.asData?.value;
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Row(
           children: [

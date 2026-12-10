@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -38,15 +39,17 @@ class EntrySheet extends ConsumerStatefulWidget {
 
 class _EntrySheetState extends ConsumerState<EntrySheet>
     with WidgetsBindingObserver {
-  bool nativeKeyboardVisible = false;
+  final _keyboardInset = ValueNotifier<double>(0);
+  late final _keypadChanges = Listenable.merge([noteFocus, _keyboardInset]);
   @override
   void didChangeMetrics() {
-    if (!mounted) return;
-    final visible = View.of(context).viewInsets.bottom > 0;
-    if (nativeKeyboardVisible && !visible && noteFocus.hasFocus) {
+    if (!mounted || (!noteFocus.hasFocus && _keyboardInset.value == 0)) return;
+    final view = View.of(context);
+    final inset = view.viewInsets.bottom / view.devicePixelRatio;
+    if (_keyboardInset.value > 0 && inset == 0 && noteFocus.hasFocus) {
       focus.requestFocus();
     }
-    nativeKeyboardVisible = visible;
+    _keyboardInset.value = inset;
   }
 
   final noteFocus = FocusNode();
@@ -67,7 +70,6 @@ class _EntrySheetState extends ConsumerState<EntrySheet>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    noteFocus.addListener(_focusChanged);
     destination = widget.entry?.periodId ?? widget.selectedBudget?.id;
     final entry = widget.entry;
     id = entry?.id ?? const Uuid().v4();
@@ -93,11 +95,11 @@ class _EntrySheetState extends ConsumerState<EntrySheet>
       kind == EntryKind.topUp ||
       kind == EntryKind.withdrawal ||
       kind == EntryKind.savingsReturn;
-  void _focusChanged() => setState(() {});
   @override
   void dispose() {
     amount.dispose();
     WidgetsBinding.instance.removeObserver(this);
+    _keyboardInset.dispose();
     noteFocus.dispose();
     note.dispose();
     focus.dispose();
@@ -201,6 +203,80 @@ class _EntrySheetState extends ConsumerState<EntrySheet>
         error = null;
       }
     });
+  }
+
+  Widget _keypad(BuildContext context) {
+    final mobile = switch (Theme.of(context).platform) {
+      TargetPlatform.android || TargetPlatform.iOS => true,
+      _ => false,
+    };
+    return ListenableBuilder(
+      listenable: _keypadChanges,
+      builder: (context, child) {
+        final inset = _keyboardInset.value;
+        final hidden = noteFocus.hasFocus || inset > 0;
+        final view = View.of(context);
+        // The keyboard first covers the system navigation padding.
+        final overlap =
+            (inset - view.viewPadding.bottom / view.devicePixelRatio).clamp(
+              0.0,
+              inset,
+            );
+        return _KeypadSpace(
+          overlap: !mobile && hidden && inset == 0 ? double.infinity : overlap,
+          child: Visibility(
+            visible: !hidden,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSize: true,
+            child: child!,
+          ),
+        );
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final row in const ['123', '456', '789', '.0⌫'])
+            Row(
+              children: [
+                for (final key in row.split(''))
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: ExpenseColors.canvas,
+                          foregroundColor: ExpenseColors.ink,
+                          minimumSize: const Size(48, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(17),
+                          ),
+                        ),
+                        onPressed: saving
+                            ? null
+                            : () {
+                                if (!focus.hasPrimaryFocus) {
+                                  focus.requestFocus();
+                                }
+                                _key(key);
+                              },
+                        child: key == '⌫'
+                            ? const Icon(
+                                Icons.backspace_outlined,
+                                semanticLabel: 'Backspace',
+                              )
+                            : Text(
+                                key,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -422,47 +498,7 @@ class _EntrySheetState extends ConsumerState<EntrySheet>
                       ],
                     ),
                   ],
-                  if (!noteFocus.hasFocus)
-                    for (final row in const ['123', '456', '789', '.0⌫'])
-                      Row(
-                        children: [
-                          for (final key in row.split(''))
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.all(3),
-                                child: FilledButton.tonal(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: ExpenseColors.canvas,
-                                    foregroundColor: ExpenseColors.ink,
-                                    minimumSize: const Size(48, 48),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(17),
-                                    ),
-                                  ),
-                                  onPressed: saving
-                                      ? null
-                                      : () {
-                                          if (!focus.hasPrimaryFocus) {
-                                            focus.requestFocus();
-                                          }
-                                          _key(key);
-                                        },
-                                  child: key == '⌫'
-                                      ? const Icon(
-                                          Icons.backspace_outlined,
-                                          semanticLabel: 'Backspace',
-                                        )
-                                      : Text(
-                                          key,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium,
-                                        ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                  _keypad(context),
                   if (error != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -486,5 +522,54 @@ class _EntrySheetState extends ConsumerState<EntrySheet>
         ),
       ),
     );
+  }
+}
+
+// Consume the keypad's real height before the keyboard starts moving the
+// content above it. The overlay already applies the full inset below the form.
+class _KeypadSpace extends SingleChildRenderObjectWidget {
+  const _KeypadSpace({required this.overlap, required super.child});
+
+  final double overlap;
+
+  @override
+  _RenderKeypadSpace createRenderObject(BuildContext context) =>
+      _RenderKeypadSpace(overlap);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderKeypadSpace renderObject,
+  ) {
+    renderObject.overlap = overlap;
+  }
+}
+
+class _RenderKeypadSpace extends RenderProxyBox {
+  _RenderKeypadSpace(this._overlap);
+  double _overlap;
+
+  set overlap(double value) {
+    if (_overlap == value) return;
+    _overlap = value;
+    markNeedsLayout();
+  }
+
+  Size _usableSize(BoxConstraints constraints, Size keypadSize) =>
+      constraints.constrain(
+        Size(
+          keypadSize.width,
+          (keypadSize.height - _overlap).clamp(0.0, keypadSize.height),
+        ),
+      );
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _usableSize(constraints, child!.getDryLayout(constraints));
+
+  @override
+  void performLayout() {
+    child!.layout(constraints, parentUsesSize: true);
+    size = _usableSize(constraints, child!.size);
   }
 }
